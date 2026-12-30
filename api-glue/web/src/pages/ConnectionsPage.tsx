@@ -1,0 +1,408 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { RefreshCw, Settings } from 'lucide-react';
+import { apiRequest } from '../api';
+import { useAnnounce } from '../announce';
+import {
+  CapabilityStatusBadge,
+  EmptyState,
+  ErrorNote,
+  Modal,
+  TransportBadge,
+  capabilityStatusLabel,
+  formatTime,
+} from '../components';
+import { useSession } from '../session';
+import type {
+  CapabilitiesResponse,
+  CapabilityRow,
+  ConnectionsCheckResponse,
+} from '../types';
+
+const OPERATION_LABELS: Record<string, string> = {
+  'github.issues.opened': 'GitHub issue trigger',
+  'github.read_issue': 'GitHub issue read',
+  'linear.create_issue': 'Linear create issue',
+  'linear.read_issue': 'Linear read-back verification',
+  'discord.send_message': 'Discord post notification',
+  'discord.read_message': 'Discord read-back verification',
+  'model.plan_and_classify': 'Planner and classifier',
+  'produck.search': 'Produck discovery (search)',
+  'produck.execute': 'Produck runtime execution (execute)',
+};
+
+const SETUP_GROUPS = [
+  {
+    provider: 'GitHub',
+    env: ['GITHUB_REPOSITORY', 'GITHUB_REPOSITORY_ID', 'GITHUB_WEBHOOK_SECRET', 'GITHUB_READ_TOKEN'],
+    scope: 'Repository metadata and issues read; webhook signature verification happens locally on raw bytes.',
+    reconnect:
+      'Update the named variables in local .env, restart the API, then run Check connections. GitHub triggers always use the local signed ingress (transport: internal).',
+  },
+  {
+    provider: 'Linear',
+    env: ['LINEAR_API_KEY', 'LINEAR_TEAM_ID', 'LINEAR_TEAM_ALIAS'],
+    scope: 'Create and read issues inside the configured test team only.',
+    reconnect:
+      'Update local .env, restart the API, and re-run Check connections. Linear always uses the direct GraphQL adapter because Produck discovery exposes no Linear routes.',
+  },
+  {
+    provider: 'Discord',
+    env: ['DISCORD_WEBHOOK_URL', 'DISCORD_CHANNEL_ALIAS'],
+    scope: 'Send and read messages through a dedicated test-channel incoming webhook. The full webhook URL stays server-side and is never rendered in the console or export.',
+    reconnect:
+      'Rotate or replace the webhook URL in local .env, restart the API, and re-run Check connections. Live execution uses the configured Produck or direct adapter without silent fallback.',
+  },
+  {
+    provider: 'Model',
+    env: ['MODEL_PROVIDER', 'MODEL_ID', 'MODEL_API_KEY', 'MODEL_MAX_CALLS'],
+    scope: 'Optional Anthropic Messages API access for plan drafting and issue classification within MODEL_MAX_CALLS.',
+    reconnect:
+      'Fixture mode is network-free and always uses the deterministic fixture planner/classifier even if model variables are set. For live model use set MODEL_PROVIDER=anthropic plus MODEL_ID and MODEL_API_KEY, restart, and monitor the call budget.',
+  },
+  {
+    provider: 'Produck',
+    env: ['PRODUCK_MCP_URL', 'PRODUCK_MCP_TOKEN', 'PRODUCK_EXECUTION_ENABLED'],
+    scope: 'Hosted MCP discovery (search) and, when authorized, runtime execute with connected GitHub/Discord accounts in Produck Connections. Launcher credentials stay outside the app and export.',
+    reconnect:
+      'Set the hosted MCP URL and bearer token in local .env, authorize execute in Produck, connect the required provider accounts, restart the API, then run Check connections.',
+  },
+];
+
+function capabilityLabel(row: CapabilityRow): string {
+  return row.label || OPERATION_LABELS[row.operation] || row.operation;
+}
+
+function verificationLevelNote(row: CapabilityRow): string | null {
+  switch (row.status) {
+    case 'fixture_only':
+      return 'Fixture only — no live provider call was made.';
+    case 'probe_passed':
+      if (row.operation.includes('read')) return 'Read verified, write untested.';
+      if (row.operation.includes('send') || row.operation.includes('create')) {
+        return 'Endpoint reachable; write behavior not exercised by this read-only probe.';
+      }
+      return 'Read-only probe passed.';
+    case 'configured_untested':
+      return 'Configured; provider behavior not tested yet.';
+    case 'permission_missing':
+    case 'auth_blocked':
+      return 'Permission missing; the live action is unavailable until access is restored.';
+    case 'not_configured':
+      return 'Disconnected or not configured.';
+    case 'unsupported':
+      return 'Unsupported by the configured transport; no fallback is attempted.';
+    case 'unavailable':
+      return 'Provider endpoint or runtime is currently unavailable.';
+    default:
+      return null;
+  }
+}
+
+function CapabilityCard({
+  row,
+  onCheck,
+  checking,
+}: {
+  row: CapabilityRow;
+  onCheck: () => void;
+  checking: boolean;
+}) {
+  const note = verificationLevelNote(row);
+  return (
+    <article className="capability-card">
+      <div className="capability-head">
+        <div>
+          <h3>{capabilityLabel(row)}</h3>
+          <p className="subtle mono small wrap">{row.operation}</p>
+        </div>
+        <CapabilityStatusBadge status={row.status} />
+      </div>
+      <dl className="meta-grid">
+        <div>
+          <dt>Account alias</dt>
+          <dd>{row.allowed_account_alias || '—'}</dd>
+        </div>
+        <div>
+          <dt>Requested permission</dt>
+          <dd>{row.required_permission || 'Not recorded'}</dd>
+        </div>
+        <div>
+          <dt>Transport</dt>
+          <dd>
+            <TransportBadge transport={row.transport} />
+          </dd>
+        </div>
+        <div>
+          <dt>Last checked</dt>
+          <dd>{formatTime(row.last_probe_at)}</dd>
+        </div>
+        {row.duration_ms != null && (
+          <div>
+            <dt>Duration</dt>
+            <dd>{row.duration_ms} ms</dd>
+          </div>
+        )}
+        {row.capability_id && (
+          <div>
+            <dt>Capability ID</dt>
+            <dd className="mono wrap">{row.capability_id}</dd>
+          </div>
+        )}
+      </dl>
+      <p>{row.detail}</p>
+      {note && <p className="verification-note small">{note}</p>}
+      {row.next_action && (
+        <p className="subtle small">
+          <strong>Next step:</strong> {row.next_action}
+        </p>
+      )}
+      <div className="actions">
+        <button type="button" className="secondary small" onClick={onCheck} disabled={checking}>
+          {checking ? 'Checking…' : 'Run safe check'}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+export function ConnectionsPage() {
+  const session = useSession();
+  const announce = useAnnounce();
+  const queryClient = useQueryClient();
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [lastReport, setLastReport] = useState<ConnectionsCheckResponse | null>(null);
+
+  const capabilitiesQuery = useQuery({
+    queryKey: ['capabilities'],
+    queryFn: () => apiRequest<CapabilitiesResponse>('/api/capabilities'),
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: () => apiRequest<ConnectionsCheckResponse>('/api/connections/check', { method: 'POST' }),
+    onSuccess: (data) => {
+      setLastReport(data);
+      announce(`Connection check complete: ${data.providers.length} capabilities recorded.`);
+      void queryClient.invalidateQueries({ queryKey: ['capabilities'] });
+    },
+    onError: (err) => {
+      announce('Connection check failed. Inspect the error details.');
+      void err;
+    },
+  });
+
+  const capabilities = capabilitiesQuery.data;
+  const rows: CapabilityRow[] = lastReport?.providers ?? capabilities?.latest_probes ?? [];
+  const mode = capabilities?.mode ?? session.mode;
+  const workspace = capabilities?.workspace ?? session.workspace;
+  const checking = checkMutation.isPending;
+
+  return (
+    <div className="page-stack">
+      <div className="page-header">
+        <div>
+          <p className="eyebrow">Connections</p>
+          <h1>Connections and capabilities</h1>
+          <p className="lede">
+            Inspect each provider capability with its actual transport, permission, and verified scope.
+          </p>
+        </div>
+        <div className="actions">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setSetupOpen(true)}
+          >
+            <Settings size={16} aria-hidden="true" />
+            Setup guide
+          </button>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => checkMutation.mutate()}
+            disabled={checking || capabilitiesQuery.isLoading}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            {checking ? 'Checking connections…' : 'Check connections'}
+          </button>
+        </div>
+      </div>
+
+      {capabilitiesQuery.isLoading && <p className="subtle">Loading capabilities…</p>}
+      {capabilitiesQuery.error && (
+        <div className="panel stack">
+          <ErrorNote error={capabilitiesQuery.error} />
+          <div>
+            <button type="button" className="secondary" onClick={() => void capabilitiesQuery.refetch()}>
+              Retry capabilities
+            </button>
+          </div>
+        </div>
+      )}
+      {checkMutation.error && <ErrorNote error={checkMutation.error} />}
+
+      {capabilities && (
+        <section className="panel stack" aria-labelledby="workspace-heading">
+          <div className="row-between wrap-gap">
+            <div>
+              <h2 id="workspace-heading">Workspace</h2>
+              <p className="subtle small">
+                {mode === 'fixture'
+                  ? 'Fixture mode is network-free and never calls live providers or the model.'
+                  : 'Live mode uses configured provider credentials and requires explicit operator authentication.'}
+              </p>
+            </div>
+            <span className={`mode-pill mode-${mode}`}>
+              {mode === 'fixture' ? 'Fixture mode' : 'Live mode'}
+            </span>
+          </div>
+          <dl className="meta-grid">
+            <div>
+              <dt>Workspace</dt>
+              <dd>{workspace}</dd>
+            </div>
+            <div>
+              <dt>Model</dt>
+              <dd>
+                {capabilities.model.provider} ·{' '}
+                {capabilities.model.available ? 'live model configured' : 'deterministic fixture planner'}
+              </dd>
+            </div>
+            <div>
+              <dt>Produck</dt>
+              <dd>{capabilities.produck_configured ? 'Configured' : 'Not configured'}</dd>
+            </div>
+            <div>
+              <dt>Last recorded check</dt>
+              <dd>{capabilities.checked ? 'Recorded' : 'No checks yet'}</dd>
+            </div>
+          </dl>
+          <p className="subtle small">{capabilities.model.live_model_note}</p>
+          <div>
+            <p className="label">Transport policy</p>
+            <div className="chip-row">
+              <span className="chip">
+                GitHub trigger: <strong>{capabilities.transport_policy.github_trigger}</strong>
+              </span>
+              <span className="chip">
+                GitHub read: <strong>{capabilities.transport_policy.github_read}</strong>
+              </span>
+              <span className="chip">
+                Linear: <strong>{capabilities.transport_policy.linear}</strong>
+              </span>
+              <span className="chip">
+                Discord: <strong>{capabilities.transport_policy.discord}</strong>
+              </span>
+            </div>
+            <p className="subtle small">{capabilities.transport_policy.note}</p>
+          </div>
+          <p className="subtle small">
+            An operator can always switch to the isolated fixture workspace by setting{' '}
+            <code>APP_MODE=fixture</code> and <code>DATABASE_PATH=./var/fixture.sqlite3</code> in local{' '}
+            <code>.env</code>, then restarting the API.
+          </p>
+        </section>
+      )}
+
+      <section className="stack" aria-labelledby="capabilities-heading">
+        <div className="row-between wrap-gap">
+          <div>
+            <h2 id="capabilities-heading">Provider capabilities</h2>
+            <p className="subtle small">
+              {lastReport
+                ? `Last safe check: ${formatTime(lastReport.checked_at)} · ${rows.length} capabilities`
+                : capabilities?.checked
+                  ? `Showing latest persisted probes (${rows.length})`
+                  : 'No capability checks recorded yet'}
+            </p>
+          </div>
+        </div>
+
+        {!capabilitiesQuery.isLoading && !capabilitiesQuery.error && rows.length === 0 && (
+          <div className="panel">
+            <EmptyState title="No capability checks recorded yet">
+              Select Check connections to run safe, read-only probes for GitHub, Linear, Discord, the model, and
+              Produck. Probes never perform downstream writes.
+            </EmptyState>
+          </div>
+        )}
+
+        <div className="capability-grid">
+          {rows.map((row, index) => (
+            <CapabilityCard
+              key={`${row.provider}-${row.operation}-${index}`}
+              row={row}
+              onCheck={() => checkMutation.mutate()}
+              checking={checking}
+            />
+          ))}
+        </div>
+      </section>
+
+      {lastReport && (
+        <details className="panel">
+          <summary>Produck MCP and transport report</summary>
+          <p className="subtle small">
+            Checked {formatTime(lastReport.checked_at)} in workspace {lastReport.workspace}. Only sanitized
+            transport metadata is shown.
+          </p>
+          <pre className="wrap">{JSON.stringify(lastReport.produck_mcp, null, 2)}</pre>
+          <p className="label">Provider status summary</p>
+          <ul className="compact-list">
+            {lastReport.providers.map((row) => (
+              <li key={row.operation}>
+                <code>{row.operation}</code>: {capabilityStatusLabel(row.status)}{' '}
+                <TransportBadge transport={row.transport} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <Modal
+        open={setupOpen}
+        title="Connection setup guide"
+        onClose={() => setSetupOpen(false)}
+        variant="drawer"
+        footer={
+          <button type="button" className="primary" onClick={() => setSetupOpen(false)}>
+            Close
+          </button>
+        }
+      >
+        <div className="stack">
+          <p className="subtle">
+            Environment variable names and expected scope are listed below. Values stay in your local{' '}
+            <code>.env</code> and are never entered in the browser, exported, or logged.
+          </p>
+          {SETUP_GROUPS.map((group) => (
+            <section key={group.provider} className="setup-group">
+              <h3>{group.provider}</h3>
+              <p className="label">Environment variables</p>
+              <ul className="env-list">
+                {group.env.map((name) => (
+                  <li key={name}>
+                    <code>{name}</code>
+                  </li>
+                ))}
+              </ul>
+              <p className="label">Expected scope</p>
+              <p className="small">{group.scope}</p>
+              <p className="label">How to reconnect</p>
+              <p className="small">{group.reconnect}</p>
+            </section>
+          ))}
+          <section className="setup-group">
+            <h3>Fixture workspace and exported copies</h3>
+            <p className="small">
+              Set <code>APP_MODE=fixture</code> and <code>DATABASE_PATH=./var/fixture.sqlite3</code>, then
+              restart the API to use the isolated fixture workspace. An exported Python project has its own
+              execution database and receiver; configure fresh local credentials and an HTTPS receiver for it.
+              Do not operate two receivers against the same workflow without shared deduplication.
+            </p>
+          </section>
+        </div>
+      </Modal>
+    </div>
+  );
+}

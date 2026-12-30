@@ -1,0 +1,104 @@
+"""Offline tests for the exported API-Glue project (no live provider calls)."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROVIDER_ENV = {
+    "APP_MODE",
+    "OPERATOR_TOKEN",
+    "GITHUB_WEBHOOK_SECRET",
+    "GITHUB_READ_TOKEN",
+    "GITHUB_REPOSITORY",
+    "GITHUB_REPOSITORY_ID",
+    "LINEAR_API_KEY",
+    "LINEAR_TEAM_ID",
+    "DISCORD_WEBHOOK_URL",
+    "MODEL_API_KEY",
+    "PRODUCK_MCP_TOKEN",
+    "DATABASE_PATH",
+    "PYTHONPATH",
+}
+
+
+def _last_json(stdout: str) -> dict:
+    lines = [line for line in stdout.strip().splitlines() if line.strip()]
+    return json.loads(lines[-1])
+
+
+def test_import_resolves_inside_export() -> None:
+    import api_glue
+
+    assert Path(api_glue.__file__).resolve().is_relative_to(ROOT)
+
+
+def test_approved_plan_matches_manifest() -> None:
+    from api_glue.export_plan import load_exported_plan
+
+    plan, manifest = load_exported_plan()
+    assert plan.plan_hash() == manifest["plan_hash"]
+    assert manifest["verified_scope"] == "fixture_offline"
+    assert manifest["checks_run"]["secret_scan_clean"] is True
+
+
+def test_fixture_demo_makes_no_outbound_network(monkeypatch, capsys, tmp_path) -> None:
+    from api_glue import cli
+
+    def deny(*args, **kwargs):
+        raise AssertionError("outbound network attempted during fixture demo")
+
+    monkeypatch.setattr(socket.socket, "connect", deny)
+    monkeypatch.setattr(socket, "create_connection", deny)
+    code = cli.main(["demo", "--fixture", "critical", "--db", str(tmp_path / "demo.sqlite3")])
+    captured = capsys.readouterr()
+    summary = _last_json(captured.out)
+    assert code == 0, captured.err
+    assert summary["state"] == "completed"
+    assert summary["verified_steps"] == 2
+    assert [step["transport"] for step in summary["steps"]] == ["fixture", "fixture"]
+    assert all(step["provider_id"] for step in summary["steps"])
+
+
+def test_cli_subprocess_from_clean_directory(tmp_path) -> None:
+    env = {key: value for key, value in os.environ.items() if key.upper() not in PROVIDER_ENV}
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "api_glue",
+            "demo",
+            "--fixture",
+            "critical",
+            "--db",
+            str(tmp_path / "subprocess.sqlite3"),
+        ],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    summary = _last_json(result.stdout)
+    assert summary["state"] == "completed"
+    assert summary["steps"][0]["provider_id"] != summary["steps"][1]["provider_id"]
+
+
+def test_fixture_repair_recovery_preserves_linear(capsys, tmp_path) -> None:
+    from api_glue import cli
+
+    code = cli.main(["demo", "--fixture", "repair", "--db", str(tmp_path / "repair.sqlite3")])
+    summary = _last_json(capsys.readouterr().out)
+    assert code == 0
+    assert summary["state"] == "completed"
+    assert summary["steps"][0]["state"] == "verified"
+    assert summary["steps"][1]["state"] == "verified"
+    assert summary["steps"][1]["provider_id"].startswith("msg-fixture-")
+    assert any(item["outcome"] == "applied" for item in summary["repairs"])
+    assert any(entry == "repair_approved" for entry in summary["timeline"])

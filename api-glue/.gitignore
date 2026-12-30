@@ -1,0 +1,58 @@
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+
+# Database
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+var/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.uv/
+
+# Build and distribution
+dist/
+build/
+*.egg-info/
+*.whl
+
+# Node.js
+web/node_modules/
+web/dist/
+web/.vite/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary test directories
+tmp/
+temp/
+test-exports/
+
+# Export artifacts
+exports/
+*.zip
+
+# Produck
+.produck/

@@ -1,0 +1,70 @@
+{
+  "valid": [
+    {
+      "name": "data_loss_only",
+      "prompt": "When someone opens a GitHub issue describing data loss, create a Linear issue for the Engineering team and post its link in the bugs channel on Discord. Send ambiguous reports to me for review.",
+      "criteria": ["permanent_data_loss"],
+      "team_alias": "engineering",
+      "channel_alias": "bugs",
+      "title_template": "[GitHub #{number}] {title}"
+    },
+    {
+      "name": "outage_only_with_prefix",
+      "prompt": "When a new GitHub issue reports a complete outage, create a Linear issue for the Engineering team with title prefix [OUTAGE] and post its link in #bugs on Discord. Send ambiguous reports to me for review.",
+      "criteria": ["complete_outage"],
+      "team_alias": "engineering",
+      "channel_alias": "bugs",
+      "title_template": "[OUTAGE] {title}"
+    },
+    {
+      "name": "both_criteria",
+      "prompt": "When someone opens a GitHub issue describing data loss or a complete outage, create a Linear issue for the Engineering team and post its link in the bugs channel on Discord. Send ambiguous reports to me for review.",
+      "criteria": ["permanent_data_loss", "complete_outage"],
+      "team_alias": "engineering",
+      "channel_alias": "bugs",
+      "title_template": "[GitHub #{number}] {title}"
+    }
+  ],
+  "unsupported": [
+    {
+      "name": "jira",
+      "prompt": "When someone opens a GitHub issue describing data loss, create a Jira ticket for Engineering and post to Slack.",
+      "code": "unsupported_service"
+    },
+    {
+      "name": "pull_request_trigger",
+      "prompt": "When a pull request is opened in GitHub and describes data loss, create a Linear issue for Engineering and post in #bugs on Discord.",
+      "code": "unsupported_trigger"
+    },
+    {
+      "name": "security_criterion",
+      "prompt": "When a GitHub issue is opened describing a security vulnerability, create a Linear issue for Engineering and post in #bugs on Discord.",
+      "code": "unsupported_criterion"
+    },
+    {
+      "name": "unknown_alias",
+      "prompt": "When a GitHub issue is opened describing data loss, create a Linear issue for the Sales team and post in #bugs on Discord.",
+      "code": "alias_unknown"
+    },
+    {
+      "name": "credential_in_prompt",
+      "prompt": "When a GitHub issue is opened describing data loss, create a Linear issue for Engineering and post in #bugs on Discord. Use api_key=abc123.",
+      "code": "credentials_not_allowed"
+    },
+    {
+      "name": "auto_ambiguous",
+      "prompt": "When a GitHub issue is opened describing data loss, create a Linear issue for Engineering and post in #bugs on Discord. Automatically process everything without review.",
+      "code": "unsupported_policy"
+    },
+    {
+      "name": "missing_channel",
+      "prompt": "When a GitHub issue is opened describing data loss, create a Linear issue for Engineering.",
+      "code": "missing_discord_step"
+    },
+    {
+      "name": "missing_criteria",
+      "prompt": "When a GitHub issue is opened, create a Linear issue for Engineering and post in #bugs on Discord.",
+      "code": "missing_criteria"
+    }
+  ]
+}
