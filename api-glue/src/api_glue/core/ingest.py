@@ -67,7 +67,8 @@ def _parse_issue(payload: dict[str, Any]) -> IssueFact:
     repository = payload.get("repository")
     if not isinstance(issue, dict) or not isinstance(repository, dict):
         raise ValueError("Payload missing issue or repository")
-    user = issue.get("user") if isinstance(issue.get("user"), dict) else {}
+    raw_user = issue.get("user")
+    user: dict[str, Any] = raw_user if isinstance(raw_user, dict) else {}
     created_raw = issue.get("created_at")
     if isinstance(created_raw, str):
         try:
@@ -200,12 +201,18 @@ def ingest_github_delivery(
         )
         return 400, {"status": "rejected", "code": "invalid_payload", "message": "Webhook JSON must be an object"}
 
-    action = payload.get("action") if isinstance(payload.get("action"), str) else None
-    repository = payload.get("repository") if isinstance(payload.get("repository"), dict) else {}
-    issue = payload.get("issue") if isinstance(payload.get("issue"), dict) else {}
-    repository_id = repository.get("id") if isinstance(repository.get("id"), int) else None
-    issue_id = issue.get("id") if isinstance(issue.get("id"), int) else None
-    issue_number = issue.get("number") if isinstance(issue.get("number"), int) else None
+    raw_action = payload.get("action")
+    action = raw_action if isinstance(raw_action, str) else None
+    raw_repository = payload.get("repository")
+    repository: dict[str, Any] = raw_repository if isinstance(raw_repository, dict) else {}
+    raw_issue = payload.get("issue")
+    issue: dict[str, Any] = raw_issue if isinstance(raw_issue, dict) else {}
+    raw_repository_id = repository.get("id")
+    repository_id = raw_repository_id if isinstance(raw_repository_id, int) else None
+    raw_issue_id = issue.get("id")
+    issue_id = raw_issue_id if isinstance(raw_issue_id, int) else None
+    raw_issue_number = issue.get("number")
+    issue_number = raw_issue_number if isinstance(raw_issue_number, int) else None
 
     if event_name == "ping":
         _record_event(

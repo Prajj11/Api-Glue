@@ -955,8 +955,8 @@ class RunWorker:
                     return
             if state not in {StepState.PENDING.value, StepState.RETRY_WAIT.value}:
                 return
-            result = self._execute_step(run_id, step["id"])
-            if result != "verified":
+            step_result = self._execute_step(run_id, step["id"])
+            if step_result != "verified":
                 return
 
         # All steps verified.

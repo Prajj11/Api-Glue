@@ -1108,6 +1108,8 @@ def preview_repair(settings: Settings, run_id: str) -> dict[str, Any]:
         repair_row = row_dict(
             conn.execute("SELECT * FROM repair_attempts WHERE id = ?", (repair_id,)).fetchone()
         )
+        if repair_row is None:
+            raise ServiceError("repair_not_found", "Repair proposal could not be loaded.", status_code=404)
     return {
         "run_id": run_id,
         "version": int(run["version"]),

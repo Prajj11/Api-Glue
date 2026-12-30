@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from api_glue.config import Settings
+from api_glue.config import AppMode, Settings
 from api_glue.core import service
 from api_glue.export_plan import ensure_exported_integration
 from api_glue.storage.db import init_db
@@ -36,7 +36,7 @@ SCENARIO_FAULTS = {
 
 def _fixture_settings(db_path: Path) -> Settings:
     return Settings(
-        app_mode="fixture",
+        app_mode=AppMode.FIXTURE,
         database_path=db_path,
         model_provider="fixture",
         enable_test_faults=True,

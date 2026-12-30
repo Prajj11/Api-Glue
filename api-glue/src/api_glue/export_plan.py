@@ -9,7 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from api_glue import __version__
 from api_glue.config import Settings
-from api_glue.core.models import Operation, PlanSchemaVersion, SourceConfig, StepConfig, WorkflowPlan
+from api_glue.core.models import Criterion, Operation, PlanSchemaVersion, SourceConfig, StepConfig, WorkflowPlan
 from api_glue.storage.db import add_audit, init_db, reader, transaction, utc_now
 
 RESOURCE_DIR = Path(__file__).resolve().parent / "resources"
@@ -21,7 +21,7 @@ def _default_plan() -> WorkflowPlan:
     return WorkflowPlan(
         schema_version=PlanSchemaVersion.V1,
         source=SourceConfig(repo_alias="demo"),
-        criteria=["permanent_data_loss", "complete_outage"],
+        criteria=[Criterion.PERMANENT_DATA_LOSS, Criterion.COMPLETE_OUTAGE],
         steps=[
             StepConfig(
                 key="task",

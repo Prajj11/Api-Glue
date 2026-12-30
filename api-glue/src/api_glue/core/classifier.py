@@ -180,11 +180,11 @@ def classify_fixture(plan: WorkflowPlan, facts: IssueFact) -> ClassificationResu
         return _review(evidence, "Impact is unclear or intermittent; operator review required.")
 
     sentence_match = SENTENCE_RE.search(full_text)
-    evidence = sentence_match.group(0).strip() if sentence_match else None
+    fallback_evidence = sentence_match.group(0).strip() if sentence_match else None
     return ClassificationResult(
         decision=Decision.SKIP,
         criterion=None,
-        evidence=evidence,
+        evidence=fallback_evidence,
         explanation="No enabled severe-impact criterion is evidenced in the report.",
     )
 

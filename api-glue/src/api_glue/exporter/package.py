@@ -163,8 +163,9 @@ def _secret_values(settings: Settings) -> list[str]:
             value = secret.get_secret_value()
             if value and len(value) >= 6:
                 values.append(value)
-    if settings.discord_webhook_parts() is not None:
-        token = settings.discord_webhook_parts()[1]
+    parts = settings.discord_webhook_parts()
+    if parts is not None:
+        token = parts[1]
         if len(token) >= 6:
             values.append(token)
     # Include the effective fixture secret only if it was explicitly configured.

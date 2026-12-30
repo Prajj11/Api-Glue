@@ -301,7 +301,8 @@ class ProduckGitHubAdapter(GitHubAdapter):
         data = _unwrap_execute_result(wrapper)
         if not isinstance(data, dict) or "id" not in data:
             raise ProviderError("Produck GitHub route returned an unexpected payload", code="produck_invalid_result")
-        user = data.get("user") if isinstance(data.get("user"), dict) else {}
+        raw_user = data.get("user")
+        user: dict[str, Any] = raw_user if isinstance(raw_user, dict) else {}
         return {
             "repository_id": data.get("repository_id"),
             "issue_id": data.get("id"),

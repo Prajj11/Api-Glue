@@ -185,7 +185,8 @@ class DirectLinearAdapter(LinearAdapter):
             )
         provider_id = str(issue["id"])
         identifier = str(issue.get("identifier") or provider_id)
-        team = issue.get("team") if isinstance(issue.get("team"), dict) else {}
+        raw_team = issue.get("team")
+        team: dict[str, Any] = raw_team if isinstance(raw_team, dict) else {}
         return ProviderReceipt(
             operation=Operation.LINEAR_CREATE,
             transport=Transport.DIRECT,
@@ -221,7 +222,8 @@ class DirectLinearAdapter(LinearAdapter):
         description = str(issue.get("description") or "")
         if expected_marker not in description:
             raise VerificationFailed("Linear issue description does not contain the approved source marker")
-        team = issue.get("team") if isinstance(issue.get("team"), dict) else {}
+        raw_team = issue.get("team")
+        team: dict[str, Any] = raw_team if isinstance(raw_team, dict) else {}
         if str(team.get("id") or "") != self.settings.linear_team_id:
             raise VerificationFailed("Linear issue team does not match the approved team")
         if expected_title is not None and str(issue.get("title") or "") != expected_title:
@@ -250,7 +252,8 @@ class DirectLinearAdapter(LinearAdapter):
 
     def probe(self) -> dict[str, Any]:
         data = self._post_graphql(LINEAR_VIEWER_QUERY, {}, write=False)
-        viewer = data.get("viewer") if isinstance(data.get("viewer"), dict) else {}
+        raw_viewer = data.get("viewer")
+        viewer: dict[str, Any] = raw_viewer if isinstance(raw_viewer, dict) else {}
         return {"ok": bool(viewer.get("id")), "response_class": "200", "account_alias": viewer.get("name") or "linear"}
 
 
@@ -479,7 +482,8 @@ class DirectGitHubAdapter(GitHubAdapter):
             raise AuthBlocked("GITHUB_REPOSITORY must be configured as owner/repo")
         owner, name = repo
         _, payload = self._get(f"/repos/{owner}/{name}/issues/{issue_number}")
-        user = payload.get("user") if isinstance(payload.get("user"), dict) else {}
+        raw_user = payload.get("user")
+        user: dict[str, Any] = raw_user if isinstance(raw_user, dict) else {}
         return {
             "repository_id": payload.get("repository_id"),
             "issue_id": payload.get("id"),
