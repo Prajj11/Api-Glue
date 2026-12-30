@@ -1,11 +1,14 @@
+# Python
 __pycache__/
 *.py[cod]
-.pytest_cache/
-.venv/
 *.db
-*.db-wal
 *.db-shm
+*.db-wal
+.venv/
+.pytest_cache/
 .env
+
+# Node / Vite
 frontend/node_modules/
 frontend/dist/
-quack_tasks.json
+.DS_Store
