@@ -2,11 +2,11 @@
 
 ## Current handoff
 
-**Stage** — T0 complete. Documentation preflight done, all eight files reconciled. Produck discovery executed; 8 connected tools found across GitHub, Linear, Discord (all require connect_first). GitHub signature validation and webhook handling must be implemented locally. Repository initialized with git.
+**Stage** — T0 complete and MVP implemented through T8 in fixture/offline scope. Backend, durable worker, isolatable provider adapters, operator console, recovery flows, and sanitized standalone export are working and covered by local checks. All fixture evidence is green; live provider/model paths are implemented/mocked but **not live-verified**.
 
-**Next action** — Start T1 in [tasks](tasks.md). Create local project layout, lockfiles, environment example, ignore rules, health endpoint, fixture workspace and test runner. Implement typed plans, issue facts, operation receipts, effect keys and migrations.
+**Next action** — If explicit live authorization and dedicated test resources are supplied: copy `.env.example` to `.env`, set `APP_MODE=live` with a separate database and `OPERATOR_TOKEN`, configure dedicated GitHub/Linear/Discord (and optionally model/Produck) settings, run `POST /api/connections/check` until live connection checks pass, then perform one authorized signed GitHub `issues` delivery and compare actual Linear and Discord IDs by read-back. Keep exported live verification separate. Without those resources, the fixture deliverable is ready as documented in [README](../README.md).
 
-**User objective** — One developer, 48 hours, small API budget. Build API-Glue with webhook recovery for Claude Code. Prioritize a working product, necessary multi-service operations and safe authentication and retries. The exact event-specific runtime requirements still need confirmation.
+**User objective** — One developer, 48 hours, small API budget. Build API-Glue with webhook recovery for Claude Code. Prioritize a working product, necessary multi-service operations and safe authentication and retries. The exact event-specific runtime requirements still need confirmation for live resources.
 
 ## Decisions in this starting pack
 
@@ -19,20 +19,28 @@
 | D5 | An unknown write outcome pauses | Replaying blindly can create duplicates | Provider proves safe idempotent replay for that operation |
 | D6 | Offline fixtures and visibly separate live adapters | Development can proceed without exposing accounts | Live evidence has been collected, with fixtures retained for regression |
 
+Additional implementation decisions:
+
+- Fixture mode is network-free even when model settings exist; the deterministic fixture planner/classifier is always used. Operator auth uses a bearer token on `/api/*`; fixture loopback may bootstrap an ephemeral token unless an explicit `OPERATOR_TOKEN` disables bootstrap; live mode requires explicit `OPERATOR_TOKEN`.
+- Linear always uses direct GraphQL because Produck discovery has no Linear routes. Direct GitHub read/Discord are the portable live defaults; Produck execution is selected only when `PRODUCK_EXECUTION_ENABLED=true` and a token is configured. There is no silent fallback between transports.
+- Plan activation requires a successful preview, matching canonical plan hash, matching workspace, and passing live configuration/connection checks in live mode. Criteria changes create a new immutable draft.
+- Recovery preserves verified receipts: known Discord rejection permits one deterministic `shorten_discord_content` repair (task URL and marker preserved); ambiguous writes/lost replies enter reconciliation with no blind POST retry; auth failures enter `auth_blocked`; rate limits persist due times and exhaust after 3 attempts.
+- Export includes curated runtime modules, approved plan JSON, sanitized manifest, fixtures, `.env.example`, lockfiles, README, and offline tests; excludes operator console, database, `.env`, secrets, and local paths.
+
 ## Capability evidence
 
 Provider documentation indicates possible operations. Installed MCP exposure, identity, authorization, paid access and live success remain unverified. Update rows independently.
 
 | Operation | Transport observed | Status | Sanitized evidence |
 | --- | --- | --- | --- |
-| Produck workflow search and load | MCP | Unchecked | — |
-| Produck connected-tool search and execution | MCP | Discovered | Found tools: GITHUB_GET_AN_ISSUE, GITHUB_SEARCH_ISSUES, GITHUB_LIST_ISSUE_COMMENTS, LINEAR_CREATE_LINEAR_ISSUE, LINEAR_LIST_LINEAR_TEAMS, LINEAR_LIST_LINEAR_STATES, DISCORDBOT_EXECUTE_WEBHOOK, DISCORDBOT_CREATE_WEBHOOK; all require connect_first |
-| GitHub signed ingress and issue read | MCP (read) | Unchecked | GITHUB_GET_AN_ISSUE available; signature validation must be implemented locally |
-| Linear team and issue reads | MCP | Unchecked | LINEAR_LIST_LINEAR_TEAMS, LINEAR_LIST_LINEAR_STATES available |
-| Linear create | MCP | Unchecked | LINEAR_CREATE_LINEAR_ISSUE available |
-| Discord send and message read | MCP | Unchecked | DISCORDBOT_EXECUTE_WEBHOOK with wait=true available |
-| Live model prompt and classification | Unknown | Unchecked | — |
-| Standalone fixture export | Local target | Unbuilt | — |
+| Produck workflow search and load | MCP (`produck-api-router` v0.2.0) | Partial | `search` reachable using a local bearer credential (redacted); no Linear routes found in discovery; metadata inspected without recording the credential |
+| Produck connected-tool search and execution | MCP | Blocked | Initial discovery listed managed GitHub/Discord tools requiring `connect_first`; runtime `execute` returned HTTP `401 access denied, not authenticated`. Managed GitHub/Discord routes remain unavailable without authorized Produck Connections; adapter execution is covered only by mocked tests |
+| GitHub signed ingress and issue read | `internal` ingress / `fixture` or `direct` read | Fixture verified; live untested | Local HMAC signature verification before parsing, allowlist/event/size/dedupe tests pass; fixture source read works; direct GitHub read adapter tested against mocked HTTP with auth/error mapping; no live repository call made |
+| Linear team and issue reads | `direct` GraphQL / `fixture` | Fixture verified; live untested | Fixture read-back verifies team/title/source marker; direct GraphQL read/verify tested with mocked HTTP; never routed through Produck |
+| Linear create | `direct` GraphQL / `fixture` | Fixture verified; live untested | Fixture creates deterministic `ENG-*` receipts with read-back; direct adapter tests cover mutation success, GraphQL HTTP-200 errors, partial results, auth/rate limits; no live Linear key or team configured |
+| Discord send and message read | `direct` webhook / `fixture` | Fixture verified; live untested | Fixture send/read-back and deterministic faults (`discord_reject`, `discord_lost_reply`, `discord_auth`, `discord_rate_limit`) tested; direct adapter uses `wait=true`, allowed-mentions disabled, URL redaction, length prevalidation and read-back, tested with mocked HTTP; no live webhook configured |
+| Live model prompt and classification | `internal` client (fixture fallback) | Fixture verified; live untested | Fixture mode always uses deterministic planner/classifier with no network; live model adapter validates structured output/evidence/budget and falls back to review on errors, tested with mocked HTTP only |
+| Standalone fixture export | Local ZIP | Offline verified | `/tmp/opencode/api-glue-export.zip` (44 entries, sanitized scan clean); extracted in `/tmp/opencode/export-verify`; all 9 fixture scenarios exited 0 with clean environment; extracted offline tests passed 5; live export verification not run |
 
 ## Session update protocol
 
@@ -47,12 +55,24 @@ Remaining blocker or decision
 Next runnable action
 ```
 
+## Session updates
+
+```text
+2026-12-30 UTC — Implemented API-Glue MVP through fixture/offline T8 scope
+Changed paths: src/api_glue/** (api, core, providers, storage, worker, exporter, cli), web/** (React console + Vitest/RTL tests), tests/** (unit/integration, 78 tests), README.md, .env.example, pyproject.toml, docs/tasks.md, docs/memory.md. Preserved seeded files and unrelated work.
+Observed behavior: fixture prompt -> plan -> zero-write preview -> activation; signed fixture delivery -> review/qualify/skip; Linear fixture receipt -> Discord post/read-back; deterministic Discord rejection repair/resume preserving verified Linear receipt; lost-reply reconciliation; auth-blocked resume; rate-limit backoff/exhaustion; duplicate delivery/business-key reuse; pause/resume; live disabled behavior and structured auth/validation errors; sanitized export download. Real local browser walkthrough completed the fixture flow and repair recovery without database edits; headless Chromium layout checks at 390/900/1280 px on Builder/Runs/Connections showed no horizontal overflow and 44 px nav targets.
+Checks (exit status 0 unless noted): `.venv/bin/pytest -q` -> 78 passed, 1 warning (StarletteDeprecationWarning from test client dependency); `.venv/bin/ruff check src tests` -> All checks passed; `.venv/bin/python -m compileall -q src` -> 0; `.venv/bin/mypy src` -> Success: no issues found in 30 source files; `cd web && npm run lint` -> clean; `npm run build` -> succeeded (1635 modules); `npm run test` -> 18 passed across 4 files. Defects fixed during verification: missing `active_version_id` in activation row query and mypy/ruff findings.
+Transport and redacted evidence: fixture mode uses `internal` trigger/model and `fixture` adapters; live defaults are `internal` signed ingress, `direct` GitHub read, `direct` Linear GraphQL, `direct` Discord webhook; Produck `execute` was HTTP 401 unauthenticated and discovery had no Linear routes, so managed live transport is blocked/untested. No live GitHub/Linear/Discord/model calls were made; no tokens, private payloads or full webhook URLs recorded.
+Remaining blocker: live resources/authorization absent; Produck execute unauthenticated; live identity validation, live export receiver run and timed live rehearsal not performed.
+Next runnable action: with explicit live authorization, configure dedicated test resources and `OPERATOR_TOKEN` in live mode, run connection checks until passing, execute one signed test delivery and verify actual provider IDs; otherwise use fixture/offline deliverable.
+```
+
 ## Open questions to resolve from the environment
 
-- Which tools are visible only to the authoring agent? Which are callable by a standalone process?
-- Which test repository, team and Discord destination were explicitly authorized?
-- What rate limits and access restrictions apply to these accounts? What is the remaining application model budget?
-- What happened during the most recent dry run, live execution, restart test and clean-directory export?
+- Which test repository, team and Discord destination are explicitly authorized for live work? None are configured/authorized yet, so all live writes remain blocked.
+- Can Produck `execute` be authenticated and managed GitHub/Discord routes connected? Currently `execute` returns HTTP 401 and no Linear routes exist, so Linear stays direct GraphQL.
+- What rate limits and access restrictions apply to live accounts? What is the remaining application model budget? Unverified; fixture checks reserve zero live model calls.
+- Most recent fixture dry run, recovery and export outcomes are recorded in the session update above; live dry run/execution/restart evidence remains pending authorization.
 
 ## Resume rule
 
