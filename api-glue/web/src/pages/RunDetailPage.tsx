@@ -380,7 +380,6 @@ export function RunDetailPage() {
 
       <div className="page-header">
         <div>
-          <p className="eyebrow">Run detail</p>
           <h1>{run.issue_title || 'Untitled GitHub issue'}</h1>
           <div className="badge-row">
             <RunStateBadge state={run.state} />

@@ -102,7 +102,10 @@ function AppContent() {
           <span className="brand-mark" aria-hidden="true">
             AG
           </span>
-          <span>API-Glue</span>
+          <div className="brand-text">
+            <span>API-Glue</span>
+            <span className="brand-sub">Produck MCP Console</span>
+          </div>
         </div>
         <nav aria-label="Main navigation" className="main-nav">
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
@@ -123,6 +126,7 @@ function AppContent() {
         </nav>
         <div className="sidebar-footer">
           <span className={`mode-pill mode-${mode}`}>
+            <span className="status-dot" aria-hidden="true" />
             {mode === 'fixture' ? 'Fixture mode' : 'Live mode'}
           </span>
           <span className="workspace-label">Workspace: {workspace}</span>

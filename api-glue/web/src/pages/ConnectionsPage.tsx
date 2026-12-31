@@ -271,7 +271,6 @@ export function ConnectionsPage() {
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <p className="eyebrow">Connections</p>
           <h1>Connections and capabilities</h1>
           <p className="lede">
             Inspect each provider capability with its actual transport, permission, and verified scope.
@@ -478,152 +477,190 @@ export function ConnectionsPage() {
           <TransportBadge transport="produck" />
         </div>
 
-        <div className="stack">
-          <h3>3-API multi-service chain (geocoding → weather → exchange rate)</h3>
-          <div className="actions wrap-gap">
-            <label className="small">
-              City{' '}
-              <input
-                type="text"
-                value={chainCity}
-                onChange={(e) => setChainCity(e.target.value)}
-                aria-label="Chain city"
-              />
-            </label>
-            <label className="small">
-              Base{' '}
-              <input
-                type="text"
-                value={chainBase}
-                onChange={(e) => setChainBase(e.target.value)}
-                aria-label="Chain base currency"
-                style={{ width: '5rem' }}
-              />
-            </label>
-            <label className="small">
-              Quote{' '}
-              <input
-                type="text"
-                value={chainQuote}
-                onChange={(e) => setChainQuote(e.target.value)}
-                aria-label="Chain quote currency"
-                style={{ width: '5rem' }}
-              />
-            </label>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => chainMutation.mutate()}
-              disabled={chainMutation.isPending}
-            >
-              {chainMutation.isPending ? 'Running 3-API chain…' : 'Run 3-API Produck chain'}
-            </button>
-          </div>
-          {chainMutation.error && <ErrorNote error={chainMutation.error} />}
-          {chainResult && (
-            <div className="stack">
-              {chainResult.error && <p className="verification-note small">{chainResult.error}</p>}
-              {chainResult.steps.length > 0 && (
-                <ul className="compact-list">
-                  {chainResult.steps.map((item) => (
-                    <li key={item.step}>
-                      <strong>{item.step}</strong> · <code>{item.route_id}</code> · HTTP {item.status ?? '—'} ·{' '}
-                      {item.summary}
-                      {item.latency_ms != null ? ` (${item.latency_ms} ms)` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
+        <div className="explorer-grid">
+          <div className="explorer-pane stack">
+            <div>
+              <h3>3-API multi-service chain</h3>
+              <p className="subtle small">Geocoding → weather forecast → exchange rate</p>
             </div>
-          )}
-        </div>
-
-        <hr />
-
-        <div className="stack">
-          <h3>Dynamic search → execute</h3>
-          <div className="actions wrap-gap">
-            <label className="small">
-              Query{' '}
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Produck search query"
-              />
-            </label>
-            <label className="small">
-              Provider (optional){' '}
-              <input
-                type="text"
-                value={searchProvider}
-                onChange={(e) => setSearchProvider(e.target.value)}
-                aria-label="Produck search provider"
-                placeholder="frankfurter"
-              />
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => searchMutation.mutate()}
-              disabled={searchMutation.isPending || !searchQuery.trim()}
-            >
-              {searchMutation.isPending ? 'Searching Produck…' : 'Search Produck routes'}
-            </button>
-          </div>
-          {searchMutation.error && <ErrorNote error={searchMutation.error} />}
-          {searchResult && (
-            <div className="stack">
-              {searchResult.error && <p className="verification-note small">{searchResult.error}</p>}
-              {searchResult.providers.length > 0 && (
-                <ul className="compact-list">
-                  {searchResult.providers.map((p) => (
-                    <li key={p.id}>
-                      <strong>{p.name}</strong> (<code>{p.id}</code>) · {p.route_count ?? '—'} routes
-                      {p.category ? ` · ${p.category}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {searchResult.candidates.length > 0 && (
-                <ul className="compact-list">
-                  {searchResult.candidates.map((c) => {
-                    const canRun =
-                      c.method.toUpperCase() === 'GET' &&
-                      c.auth_status === 'public' &&
-                      c.required_params.length === 0;
-                    return (
-                      <li key={c.routeId}>
-                        <code>{c.routeId}</code> · {c.auth_status || c.auth_policy || 'unknown'}
-                        {c.summary ? ` — ${c.summary}` : ''}{' '}
-                        {canRun && (
-                          <button
-                            type="button"
-                            className="secondary small"
-                            onClick={() => executeMutation.mutate(c.routeId)}
-                            disabled={executeMutation.isPending}
-                          >
-                            {executeMutation.isPending ? 'Running…' : 'Run via execute'}
-                          </button>
-                        )}
+            <div className="explorer-form">
+              <label className="field">
+                <span>City</span>
+                <input
+                  type="text"
+                  value={chainCity}
+                  onChange={(e) => setChainCity(e.target.value)}
+                  aria-label="Chain city"
+                />
+              </label>
+              <label className="field input-short">
+                <span>Base</span>
+                <input
+                  type="text"
+                  value={chainBase}
+                  onChange={(e) => setChainBase(e.target.value)}
+                  aria-label="Chain base currency"
+                />
+              </label>
+              <label className="field input-short">
+                <span>Quote</span>
+                <input
+                  type="text"
+                  value={chainQuote}
+                  onChange={(e) => setChainQuote(e.target.value)}
+                  aria-label="Chain quote currency"
+                />
+              </label>
+            </div>
+            <div className="actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => chainMutation.mutate()}
+                disabled={chainMutation.isPending}
+              >
+                {chainMutation.isPending ? 'Running 3-API chain…' : 'Run 3-API Produck chain'}
+              </button>
+            </div>
+            {chainMutation.error && <ErrorNote error={chainMutation.error} />}
+            {chainResult && (
+              <div className="stack-tight">
+                {chainResult.error && <p className="verification-note small">{chainResult.error}</p>}
+                {chainResult.steps.length > 0 && (
+                  <ol className="chain-steps">
+                    {chainResult.steps.map((item, idx) => (
+                      <li key={item.step} className="chain-step-card">
+                        <span className="sequence-index" aria-hidden="true">
+                          {idx + 1}
+                        </span>
+                        <div className="chain-step-body">
+                          <div className="row-between wrap-gap">
+                            <strong>{item.step}</strong>
+                            <span
+                              className={`badge ${item.status === 200 ? 'badge-success' : 'badge-warning'}`}
+                            >
+                              HTTP {item.status ?? '—'}
+                              {item.latency_ms != null ? ` · ${item.latency_ms} ms` : ''}
+                            </span>
+                          </div>
+                          <code className="chain-route">{item.route_id}</code>
+                          <p className="subtle small">{item.summary}</p>
+                        </div>
                       </li>
-                    );
-                  })}
-                </ul>
-              )}
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="explorer-pane stack">
+            <div>
+              <h3>Dynamic search → execute</h3>
+              <p className="subtle small">Query Produck’s 55-service index and invoke public GET routes</p>
             </div>
-          )}
-          {executeMutation.error && <ErrorNote error={executeMutation.error} />}
-          {executeResult && (
-            <div className="stack">
-              <p className="label">
-                Execute result · <code>{executeResult.route_id}</code> · HTTP {executeResult.status ?? '—'}
-                {executeResult.latency_ms != null ? ` (${executeResult.latency_ms} ms)` : ''}
-              </p>
-              {executeResult.error && <p className="verification-note small">{executeResult.error}</p>}
-              {executeResult.body_preview && <pre className="wrap">{executeResult.body_preview}</pre>}
+            <div className="explorer-form">
+              <label className="field">
+                <span>Query</span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Produck search query"
+                />
+              </label>
+              <label className="field">
+                <span>Provider (optional)</span>
+                <input
+                  type="text"
+                  value={searchProvider}
+                  onChange={(e) => setSearchProvider(e.target.value)}
+                  aria-label="Produck search provider"
+                  placeholder="frankfurter"
+                />
+              </label>
             </div>
-          )}
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => searchMutation.mutate()}
+                disabled={searchMutation.isPending || !searchQuery.trim()}
+              >
+                {searchMutation.isPending ? 'Searching Produck…' : 'Search Produck routes'}
+              </button>
+            </div>
+            {searchMutation.error && <ErrorNote error={searchMutation.error} />}
+            {searchResult && (
+              <div className="stack-tight">
+                {searchResult.error && <p className="verification-note small">{searchResult.error}</p>}
+                {searchResult.providers.length > 0 && (
+                  <ul className="route-result-list">
+                    {searchResult.providers.map((p) => (
+                      <li key={p.id} className="route-result-row">
+                        <div className="stack-tight">
+                          <strong>
+                            {p.name} <code>({p.id})</code>
+                          </strong>
+                          <span className="subtle small">
+                            {p.route_count ?? '—'} routes{p.category ? ` · ${p.category}` : ''}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {searchResult.candidates.length > 0 && (
+                  <ul className="route-result-list">
+                    {searchResult.candidates.map((c) => {
+                      const canRun =
+                        c.method.toUpperCase() === 'GET' &&
+                        c.auth_status === 'public' &&
+                        c.required_params.length === 0;
+                      return (
+                        <li key={c.routeId} className="route-result-row">
+                          <div className="route-result-main">
+                            <div className="badge-row">
+                              <code className="route-id">{c.routeId}</code>
+                              <span
+                                className={`badge ${c.auth_status === 'public' ? 'badge-success' : 'badge-neutral'}`}
+                              >
+                                {c.auth_status || c.auth_policy || 'unknown'}
+                              </span>
+                            </div>
+                            {c.summary && <p className="subtle small">{c.summary}</p>}
+                          </div>
+                          {canRun && (
+                            <button
+                              type="button"
+                              className="secondary small"
+                              onClick={() => executeMutation.mutate(c.routeId)}
+                              disabled={executeMutation.isPending}
+                            >
+                              {executeMutation.isPending ? 'Running…' : 'Run via execute'}
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+            {executeMutation.error && <ErrorNote error={executeMutation.error} />}
+            {executeResult && (
+              <div className="stack-tight">
+                <p className="label">
+                  Execute result · <code>{executeResult.route_id}</code> · HTTP {executeResult.status ?? '—'}
+                  {executeResult.latency_ms != null ? ` (${executeResult.latency_ms} ms)` : ''}
+                </p>
+                {executeResult.error && <p className="verification-note small">{executeResult.error}</p>}
+                {executeResult.body_preview && (
+                  <pre className="code-surface wrap">{executeResult.body_preview}</pre>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

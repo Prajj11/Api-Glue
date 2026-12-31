@@ -589,7 +589,6 @@ export function BuilderPage() {
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <p className="eyebrow">Builder</p>
           <h1>Describe the integration</h1>
           <p className="lede">
             Turn a plain-language requirement into a reviewed, portable GitHub → Linear → Discord workflow.

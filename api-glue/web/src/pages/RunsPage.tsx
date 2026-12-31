@@ -170,7 +170,6 @@ export function RunsPage() {
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <p className="eyebrow">Runs</p>
           <h1>Runs and recovery</h1>
           <p className="lede">Inspect every verdict, step receipt, and pending recovery action.</p>
         </div>
