@@ -883,6 +883,12 @@ textarea::placeholder {
 }
 
 .empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 220px;
   padding: 32px 24px;
   border: 1px dashed var(--border-strong);
   border-radius: 12px;
@@ -904,12 +910,18 @@ textarea::placeholder {
   align-items: start;
 }
 
-.detail-grid,
-.runs-layout {
+.detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+}
+
+.runs-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
 }
 
 .builder-grid > *,
