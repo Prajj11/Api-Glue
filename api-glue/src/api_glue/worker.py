@@ -841,13 +841,19 @@ class RunWorker:
                 next_state = RunState.SKIPPED.value
             else:
                 next_state = RunState.RUNNING.value
+            next_lease = (
+                utc_after(self.settings.lease_seconds)
+                if next_state == RunState.RUNNING.value
+                else None
+            )
             with transaction(self.settings.database_path) as conn:
                 conn.execute(
-                    "UPDATE execution_runs SET decision_json = ?, state = ?, lease_until = NULL, "
+                    "UPDATE execution_runs SET decision_json = ?, state = ?, lease_until = ?, "
                     "error_code = ?, error_detail = ?, version = version + 1, updated_at = ? WHERE id = ?",
                     (
                         json.dumps(decision_payload, sort_keys=True),
                         next_state,
+                        next_lease,
                         "review_required" if result.decision == Decision.REVIEW else None,
                         result.explanation if result.decision == Decision.REVIEW else None,
                         now,
