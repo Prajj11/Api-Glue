@@ -170,7 +170,6 @@ export function RunsPage() {
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <p className="eyebrow">Runs</p>
           <h1>Runs and recovery</h1>
           <p className="lede">Inspect every verdict, step receipt, and pending recovery action.</p>
         </div>
@@ -189,7 +188,7 @@ export function RunsPage() {
 
       <div className="runs-layout">
         <section className="panel stack" aria-labelledby="runs-list-heading">
-          <div className="row-between">
+          <div className="row-between runs-panel-head">
             <div>
               <h2 id="runs-list-heading">Recent runs</h2>
               <p className="subtle small">

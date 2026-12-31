@@ -215,8 +215,8 @@ class ProduckMCPClient:
             report["tools"] = [str(tool.get("name")) for tool in tools]
             report["server_info"] = self.server_info
             search = self.search(
-                "return { total: services.length, providers: services.filter(s => "
-                "['github','discord','linear'].includes(s.id)).map(s => ({id:s.id,route_count:s.route_count,route_auth_counts:s.route_auth_counts})) };"
+                "async () => ({ total: services.length, providers: services.filter(s => "
+                "['github','discord','linear','asana','notion'].includes(s.id)).map(s => ({id:s.id,route_count:s.route_count,route_auth_counts:s.route_auth_counts})) })"
             )
             report["discovery"] = {
                 "available": True,
@@ -228,7 +228,7 @@ class ProduckMCPClient:
             report["latency_ms"] = int((time.perf_counter() - started) * 1000)
             return report
         try:
-            noop = self.execute("return { ok: true, runtime: 'produck' };")
+            noop = self.execute("async () => ({ ok: true, runtime: 'produck' })")
             report["execution"] = {
                 "available": True,
                 "status": "tested",
@@ -260,16 +260,19 @@ def _unwrap_execute_result(wrapper: dict[str, Any]) -> Any:
 
 
 def _execute_js(route_id: str, args: dict[str, Any], *, as_write: bool = False) -> str:
+    del as_write
     serialized = json.dumps(args, ensure_ascii=True)
     return (
-        "try {\n"
-        f"  const route_id = {json.dumps(route_id)};\n"
-        f"  const args = {serialized};\n"
-        "  const res = await produck.call({ route_id, ...args });\n"
-        "  return { ok: true, data: res };\n"
-        "} catch (e) {\n"
-        "  return { ok: false, error: String(e && e.message ? e.message : e) };\n"
-        "}\n"
+        "async () => {\n"
+        "  try {\n"
+        f"    const route_id = {json.dumps(route_id)};\n"
+        f"    const args = {serialized};\n"
+        "    const res = await produck.call({ route_id, ...args });\n"
+        "    return { ok: true, data: res };\n"
+        "  } catch (e) {\n"
+        "    return { ok: false, error: String(e && e.message ? e.message : e) };\n"
+        "  }\n"
+        "}"
     )
 
 

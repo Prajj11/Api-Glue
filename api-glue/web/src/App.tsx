@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { Cable, Hammer, ListChecks, Lock } from 'lucide-react';
 import { AnnouncerProvider } from './announce';
-import { ErrorNote } from './components';
+import { BrandMark, ErrorNote } from './components';
 import { SessionProvider, useSession } from './session';
 import { BuilderPage } from './pages/BuilderPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
@@ -22,9 +22,7 @@ function TokenGate() {
     <div className="gate-wrap">
       <div className="panel gate-card stack">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            AG
-          </span>
+          <BrandMark />
           <h1>API-Glue Operator Console</h1>
         </div>
         {tokenRequiredMessage && <p className="notice warning">{tokenRequiredMessage}</p>}
@@ -75,9 +73,7 @@ function AppContent() {
       <div className="gate-wrap">
         <div className="panel gate-card stack">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              AG
-            </span>
+            <BrandMark />
             <h1>API-Glue</h1>
           </div>
           <ErrorNote error={bootstrapError} />
@@ -99,10 +95,11 @@ function AppContent() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            AG
-          </span>
-          <span>API-Glue</span>
+          <BrandMark />
+          <div className="brand-text">
+            <span>API-Glue</span>
+            <span className="brand-sub">Produck MCP Console</span>
+          </div>
         </div>
         <nav aria-label="Main navigation" className="main-nav">
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
@@ -123,6 +120,7 @@ function AppContent() {
         </nav>
         <div className="sidebar-footer">
           <span className={`mode-pill mode-${mode}`}>
+            <span className="status-dot" aria-hidden="true" />
             {mode === 'fixture' ? 'Fixture mode' : 'Live mode'}
           </span>
           <span className="workspace-label">Workspace: {workspace}</span>

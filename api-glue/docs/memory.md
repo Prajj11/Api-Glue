@@ -33,8 +33,8 @@ Provider documentation indicates possible operations. Installed MCP exposure, id
 
 | Operation | Transport observed | Status | Sanitized evidence |
 | --- | --- | --- | --- |
-| Produck workflow search and load | MCP (`produck-api-router` v0.2.0) | Partial | `search` reachable using a local bearer credential (redacted); no Linear routes found in discovery; metadata inspected without recording the credential |
-| Produck connected-tool search and execution | MCP | Blocked | Initial discovery listed managed GitHub/Discord tools requiring `connect_first`; runtime `execute` returned HTTP `401 access denied, not authenticated`. Managed GitHub/Discord routes remain unavailable without authorized Produck Connections; adapter execution is covered only by mocked tests |
+| Produck workflow search and load | MCP (`produck-api-router` v0.2.0) | Verified (live) | `search` and `execute` verified live using a local bearer key (redacted); 55 services indexed (`github`: 1,269 routes, `discord`: 250, `asana`: 310, `notion`: 69, `openrouter`: 215); no Linear routes found in discovery |
+| Produck connected-tool search and execution | MCP (`produck-api-router` v0.2.0) | Partial (runtime verified; apps unconnected) | Runtime `execute` returned `status: tested` and public route `openrouter:get:/audio/transcriptions/models` returned HTTP `200` (`148 ms`). Managed GitHub/Discord/OpenRouter chat routes remain `connect_required` until linked in Produck Dashboard → Connections |
 | GitHub signed ingress and issue read | `internal` ingress / `fixture` or `direct` read | Fixture verified; live untested | Local HMAC signature verification before parsing, allowlist/event/size/dedupe tests pass; fixture source read works; direct GitHub read adapter tested against mocked HTTP with auth/error mapping; no live repository call made |
 | Linear team and issue reads | `direct` GraphQL / `fixture` | Fixture verified; live untested | Fixture read-back verifies team/title/source marker; direct GraphQL read/verify tested with mocked HTTP; never routed through Produck |
 | Linear create | `direct` GraphQL / `fixture` | Fixture verified; live untested | Fixture creates deterministic `ENG-*` receipts with read-back; direct adapter tests cover mutation success, GraphQL HTTP-200 errors, partial results, auth/rate limits; no live Linear key or team configured |
@@ -56,6 +56,22 @@ Next runnable action
 ```
 
 ## Session updates
+
+```text
+2026-12-31 UTC — Added interactive Produck MCP search/execute explorer, 3-API live chain, Vite proxy env, and export re-verification
+Changed paths: api-glue/src/api_glue/worker.py, api-glue/src/api_glue/core/service.py, api-glue/src/api_glue/api/main.py, api-glue/web/src/types.ts, api-glue/web/src/pages/ConnectionsPage.tsx, api-glue/web/vite.config.ts, api-glue/tests/integration/test_api.py, api-glue/web/src/ConnectionsPage.test.tsx, README.md, api-glue/docs/memory.md.
+Observed behavior: moved `utc_now()` inside SQLite BEGIN IMMEDIATE lock in `RunWorker.claim_next()` (10/10 stress passes on `test_two_workers_cannot_double_claim_or_double_write`); added authenticated `POST /api/produck/search`, read-only GET `POST /api/produck/execute`, and `POST /api/produck/chain-demo` (open-meteo-geocoding -> open-meteo -> frankfurter with string lat/lon); added interactive Live Produck MCP Explorer panel in `ConnectionsPage`; added `VITE_API_TARGET` support in `vite.config.ts` (default `http://127.0.0.1:8000`).
+Export verification (Windows, clean env without PYTHONPATH/tokens): `api-glue-1548edb01cc47f2e.zip` (44 entries, 165,698 bytes) ran `python -m api_glue demo --fixture critical` (exit 0) and `python -m pytest -q` (5 passed, 1 warning).
+Remaining blocker: connect GitHub, Discord, and OpenRouter in Produck Dashboard -> Connections for live end-to-end issue triage; record <3 min demo video.
+```
+
+```text
+2026-12-31 UTC — Verified live Produck MCP search/execute, added OpenRouter MCP model client & UI probe
+Changed paths: api-glue/src/api_glue/config.py, api-glue/src/api_glue/core/model_client.py, api-glue/src/api_glue/providers/produck.py, api-glue/src/api_glue/worker.py, api-glue/src/api_glue/core/service.py, api-glue/src/api_glue/api/main.py, api-glue/web/src/types.ts, api-glue/web/src/pages/ConnectionsPage.tsx, unit/integration/frontend tests, docs/memory.md, docs/tasks.md, README.md.
+Observed behavior: updated ProduckMCPClient and _execute_js to official async arrow-function Code Mode; fixed pydantic-settings parsing for comma-separated ALLOWED_ORIGINS and blank GITHUB_REPOSITORY_ID; added ProduckOpenRouterModelClient (MODEL_PROVIDER=produck_openrouter) calling openrouter:post:/chat/completions via Produck MCP; added authenticated POST /api/produck/live-probe and "Test live Produck MCP" UI panel in ConnectionsPage without altering fixture-offline POST /api/connections/check.
+Transport and redacted evidence: live probe against produck-api-router v0.2.0 succeeded (tools: search, execute; 55 services; execution.status=tested; public openrouter:get:/audio/transcriptions/models HTTP 200 in 148 ms). Managed GitHub/Discord/OpenRouter chat routes remain connect_required until linked in Produck Dashboard -> Connections. No API keys recorded.
+Remaining blocker: connect GitHub, Discord, and OpenRouter in Produck Dashboard -> Connections for live end-to-end issue triage; record <3 min demo video.
+```
 
 ```text
 2026-12-30 UTC — Implemented API-Glue MVP through fixture/offline T8 scope

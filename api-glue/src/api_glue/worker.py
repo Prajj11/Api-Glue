@@ -11,7 +11,7 @@ from typing import Any
 
 from api_glue.config import Settings, get_settings
 from api_glue.core.classifier import classify_issue
-from api_glue.core.model_client import LiveModelClient, model_client_for
+from api_glue.core.model_client import ModelClient, model_client_for
 from api_glue.core.models import (
     Decision,
     IssueFact,
@@ -85,7 +85,7 @@ class RunWorker:
         settings: Settings,
         *,
         adapters: AdapterSet | None = None,
-        model_client: LiveModelClient | None = None,
+        model_client: ModelClient | None = None,
         worker_id: str = "worker-1",
     ) -> None:
         self.settings = settings
@@ -159,8 +159,8 @@ class RunWorker:
 
     def claim_next(self) -> str | None:
         """Recover expired leases and atomically claim one due run."""
-        now = utc_now()
         with transaction(self.settings.database_path) as conn:
+            now = utc_now()
             self._recover_expired(conn, now)
             candidate = conn.execute(
                 "SELECT * FROM execution_runs WHERE mode = ? AND state IN ('queued', 'retry_wait') "

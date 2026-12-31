@@ -309,6 +309,109 @@ export interface DemoDeliveryResponse {
   message?: string;
 }
 
+export interface ProduckLiveProbeResponse {
+  mode?: AppMode;
+  workspace?: string;
+  checked_at?: string;
+  configured: boolean;
+  reachable: boolean;
+  tools: string[];
+  server_info: { name?: string; version?: string };
+  discovery: {
+    available: boolean;
+    result?: {
+      total?: number;
+      providers?: { id: string; route_count: number; route_auth_counts?: Record<string, number> }[];
+    };
+    latency_ms?: number;
+  };
+  execution: {
+    available: boolean;
+    status: string;
+    detail?: string;
+    latency_ms?: number;
+  };
+  live_route_demo?: {
+    ok: boolean;
+    route_id?: string;
+    status?: number;
+    model_count?: number;
+    sample_model?: string | null;
+    latency_ms?: number | null;
+    error?: string;
+  };
+  latency_ms?: number;
+  error?: string;
+}
+
+export interface ProduckSearchProvider {
+  id: string;
+  name: string;
+  category: string | null;
+  route_count: number | null;
+  auth_mode: string | null;
+}
+
+export interface ProduckSearchCandidate {
+  routeId: string;
+  providerId: string;
+  method: string;
+  path: string;
+  summary: string;
+  auth_policy: string | null;
+  auth_status: string | null;
+  required_params: string[];
+}
+
+export interface ProduckSearchResponse {
+  configured: boolean;
+  ok: boolean;
+  transport?: string;
+  checked_at?: string;
+  mode: string;
+  query: string;
+  provider: string | null;
+  latency_ms?: number | null;
+  providers: ProduckSearchProvider[];
+  candidates: ProduckSearchCandidate[];
+  error?: string;
+}
+
+export interface ProduckExecuteResponse {
+  configured: boolean;
+  ok: boolean;
+  transport?: string;
+  checked_at?: string;
+  route_id?: string;
+  status?: number | null;
+  latency_ms?: number | null;
+  body_preview?: string;
+  error?: string | null;
+  errors?: unknown;
+}
+
+export interface ProduckChainStep {
+  step: string;
+  provider: string;
+  route_id: string;
+  status: number | null;
+  latency_ms: number | null;
+  summary: string;
+  data: Record<string, unknown>;
+}
+
+export interface ProduckChainResponse {
+  configured: boolean;
+  ok: boolean;
+  transport?: string;
+  checked_at?: string;
+  city: string;
+  pair: string;
+  steps: ProduckChainStep[];
+  latency_ms?: number | null;
+  error?: string;
+}
+
 export interface ActionMessageResponse {
   message?: string;
   state?: string;

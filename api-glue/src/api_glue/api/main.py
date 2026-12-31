@@ -82,6 +82,24 @@ class DemoDeliverRequest(StrictModel):
     fault: str | None = None
 
 
+class ProduckSearchRequest(StrictModel):
+    query: str
+    provider: str | None = None
+    limit: int = 5
+
+
+class ProduckExecuteRequest(StrictModel):
+    route_id: str
+    path_params: dict[str, Any] | None = None
+    query_params: dict[str, Any] | None = None
+
+
+class ProduckChainRequest(StrictModel):
+    city: str = "Bengaluru"
+    base: str = "USD"
+    quote: str = "INR"
+
+
 def _error_response(
     request: Request,
     *,
@@ -325,6 +343,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/connections/check", dependencies=[auth])
     def check_connections() -> dict[str, Any]:
         return service.check_connections(resolved)
+
+    @app.post("/api/produck/live-probe", dependencies=[auth])
+    def probe_produck_live() -> dict[str, Any]:
+        return service.probe_produck_live(resolved)
+
+    @app.post("/api/produck/search", dependencies=[auth])
+    def search_produck(body: ProduckSearchRequest) -> dict[str, Any]:
+        return service.produck_search(
+            resolved, query=body.query, provider=body.provider, limit=body.limit
+        )
+
+    @app.post("/api/produck/execute", dependencies=[auth])
+    def execute_produck(body: ProduckExecuteRequest) -> dict[str, Any]:
+        return service.produck_execute_public_route(
+            resolved,
+            route_id=body.route_id,
+            path_params=body.path_params,
+            query_params=body.query_params,
+        )
+
+    @app.post("/api/produck/chain-demo", dependencies=[auth])
+    def run_produck_chain(body: ProduckChainRequest) -> dict[str, Any]:
+        return service.produck_run_chain_demo(
+            resolved, city=body.city, base=body.base, quote=body.quote
+        )
 
     @app.post("/api/plans", status_code=201, dependencies=[auth])
     def create_plan(body: PromptRequest) -> dict[str, Any]:

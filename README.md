@@ -67,4 +67,21 @@ uv run pytest -q
 python -m unittest discover -s archive/quack-cli -v
 ```
 
+## Quackathon Submission Write-Up
+
+- **What API-Glue does:** Turns a plain-English rule into a typed, versioned, previewable workflow (`GitHub Issue → Linear Task → Discord Notification`) backed by raw-body HMAC-SHA256 webhook verification, a durable SQLite worker with leases, step-level repair/reconciliation, an operator console, and a standalone sanitized Python ZIP export.
+- **How we used Produck MCP:** Connected directly to `https://agentic.tryproduck.com/mcp` (`produck-api-router v0.2.0`) using official `async () => { ... }` Code Mode for both `search` (discovering 55 services including GitHub, Discord, Asana, Notion, and OpenRouter) and `execute` (live-verified `status: tested` and public `openrouter:get:/audio/transcriptions/models` HTTP `200`, `39` models). Added:
+  - Interactive **Live Produck MCP Explorer** in the **Connections** UI (`POST /api/produck/search`, read-only GET `POST /api/produck/execute`, and a live 3-API chained workflow `POST /api/produck/chain-demo`: `open-meteo-geocoding` → `open-meteo` → `frankfurter`).
+  - `MODEL_PROVIDER=produck_openrouter` (`ProduckOpenRouterModelClient`) so model calls route through Produck MCP `openrouter:post:/chat/completions`.
+  - Authenticated `POST /api/produck/live-probe` button while keeping offline fixture checks network-free.
+  - Configurable `VITE_API_TARGET` in `api-glue/web/vite.config.ts` (defaults to `http://127.0.0.1:8000`).
+- **Reliability highlights:** HMAC-SHA256 verification before JSON parsing, delivery deduplication and business-key reuse, persisted intents and read-back receipts, deterministic Discord formatting repair that preserves the verified Linear receipt (zero duplicate tasks), explicit `reconcile` state on lost replies (no blind retry), bounded rate-limit retries, and `auth_blocked` pause/resume.
+- **Verified standalone export (Windows):** Generated `api-glue-1548edb01cc47f2e.zip` (44 entries, 165,698 bytes), extracted cleanly with `PYTHONPATH` and provider tokens stripped, ran `python -m api_glue demo --fixture critical` (`exit 0`), and passed `python -m pytest -q` (**5 passed**).
+- **3-minute demo flow:**
+  1. **Connections (`0:00–0:40`):** Click **Test live Produck MCP**, then **Run 3-API Produck chain** and **Search Produck routes** to show live multi-service Produck MCP `search` + `execute`.
+  2. **Builder (`0:40–1:15`):** Load example prompt → generate typed plan → zero-write dry test → activate.
+  3. **Runs & recovery (`1:15–1:55`):** Deliver critical issue → deliver **Discord rejection** fault (`ENABLE_TEST_FAULTS=true`) → **Preview repair** → **Resume Discord only** (Linear ID preserved).
+  4. **Safety states (`1:55–2:20`):** Ambiguous issue → `review`; lost reply → `reconcile`.
+  5. **Portable export (`2:20–2:50`):** Download Python project ZIP, unzip in a clean directory, and run `pytest` offline.
+
 See [`api-glue/README.md`](api-glue/README.md) for live mode setup, recovery states, portable export verification, and troubleshooting.

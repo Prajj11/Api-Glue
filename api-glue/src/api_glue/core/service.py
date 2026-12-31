@@ -1497,7 +1497,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
             "live_model_note": (
                 "Fixture mode is network-free and always uses the deterministic fixture planner/classifier."
                 if settings.is_fixture
-                else "Live Anthropic adapter requires MODEL_PROVIDER=anthropic, MODEL_ID, and MODEL_API_KEY."
+                else "Live model supports MODEL_PROVIDER=produck_openrouter (via Produck MCP) or MODEL_PROVIDER=anthropic with MODEL_ID and MODEL_API_KEY."
             ),
         },
         "transport_policy": {
@@ -1523,6 +1523,310 @@ def capabilities(settings: Settings) -> dict[str, Any]:
 def check_connections(settings: Settings) -> dict[str, Any]:
     """Run safe read-only probes and persist sanitized capability evidence."""
     return run_connection_checks(settings)
+
+
+def probe_produck_live(
+    settings: Settings,
+    *,
+    client: Any | None = None,
+) -> dict[str, Any]:
+    """Run a live read-only Produck MCP probe and one public OpenRouter route check."""
+    from api_glue.providers.base import AuthBlocked
+    from api_glue.providers.produck import ProduckMCPClient
+
+    mcp = client if client is not None else ProduckMCPClient(settings)
+    report: dict[str, Any] = mcp.probe()
+    report["mode"] = settings.app_mode.value
+    report["workspace"] = workspace_name(settings)
+    report["checked_at"] = utc_now()
+
+    if report.get("reachable") and report.get("execution", {}).get("available"):
+        demo_code = (
+            "async () => {\n"
+            "  const res = await produck.call({ route_id: 'openrouter:get:/audio/transcriptions/models' });\n"
+            "  const items = Array.isArray(res?.body?.data) ? res.body.data : [];\n"
+            "  return {\n"
+            "    route_id: res?.route_id || 'openrouter:get:/audio/transcriptions/models',\n"
+            "    status: res?.status ?? 200,\n"
+            "    model_count: items.length,\n"
+            "    sample_model: items[0]?.id || null,\n"
+            "    latency_ms: res?.latency_ms ?? null\n"
+            "  };\n"
+            "}"
+        )
+        try:
+            demo = mcp.execute(demo_code)
+            raw_result = demo.get("result") if isinstance(demo, dict) else None
+            payload = raw_result if isinstance(raw_result, dict) else {}
+            report["live_route_demo"] = {"ok": True, **payload}
+        except (ProviderError, AuthBlocked) as exc:
+            report["live_route_demo"] = {"ok": False, "error": exc.code}
+
+    return report
+
+
+def produck_search(
+    settings: Settings,
+    *,
+    query: str,
+    provider: str | None = None,
+    limit: int = 5,
+    client: Any | None = None,
+) -> dict[str, Any]:
+    """Search Produck's indexed providers or routes via live MCP `search`."""
+    cleaned_query = query.strip()
+    if not cleaned_query:
+        raise ServiceError("invalid_query", "Search query is required.", status_code=422)
+    cleaned_provider = provider.strip().lower() if provider and provider.strip() else None
+    resolved_limit = max(3, min(int(limit), 10))
+    if not settings.produck_configured() and client is None:
+        return {
+            "configured": False,
+            "ok": False,
+            "error": "PRODUCK_MCP_TOKEN is not configured",
+            "mode": "routes" if cleaned_provider else "providers",
+            "query": cleaned_query,
+            "provider": cleaned_provider,
+            "providers": [],
+            "candidates": [],
+        }
+
+    from api_glue.providers.base import AuthBlocked
+    from api_glue.providers.produck import ProduckMCPClient
+
+    options: dict[str, Any] = {"limit": resolved_limit}
+    if cleaned_provider:
+        options["provider"] = cleaned_provider
+    code = (
+        "async () => {\n"
+        f"  const res = await produck.search({json.dumps(cleaned_query)}, {json.dumps(options)});\n"
+        "  return {\n"
+        "    mode: res?.mode || null,\n"
+        "    provider: res?.provider || null,\n"
+        "    latency_ms: res?.latency_ms ?? null,\n"
+        "    providers: (res?.providers || []).map(p => ({\n"
+        "      id: p.id || p.providerId,\n"
+        "      name: p.name || p.id || p.providerId,\n"
+        "      category: p.category || p.theme || null,\n"
+        "      route_count: p.route_count ?? p.routeCount ?? null,\n"
+        "      auth_mode: p.auth_mode || null\n"
+        "    })),\n"
+        "    candidates: (res?.candidates || []).map(c => ({\n"
+        "      routeId: c.routeId,\n"
+        "      providerId: c.providerId,\n"
+        "      method: c.method,\n"
+        "      path: c.path,\n"
+        "      summary: c.summary || '',\n"
+        "      auth_policy: c.auth_policy || null,\n"
+        "      auth_status: c.auth_status || null,\n"
+        "      required_params: (c.card?.requiredParams || []).map(p => p.name)\n"
+        "    }))\n"
+        "  };\n"
+        "}"
+    )
+    mcp = client if client is not None else ProduckMCPClient(settings)
+    try:
+        wrapper = mcp.search(code)
+    except (ProviderError, AuthBlocked) as exc:
+        return {
+            "configured": True,
+            "ok": False,
+            "error": f"{exc.code}: {exc.detail}",
+            "mode": "routes" if cleaned_provider else "providers",
+            "query": cleaned_query,
+            "provider": cleaned_provider,
+            "providers": [],
+            "candidates": [],
+        }
+    result = wrapper.get("result") if isinstance(wrapper, dict) else None
+    payload = result if isinstance(result, dict) else {}
+    return {
+        "configured": True,
+        "ok": True,
+        "transport": "produck",
+        "checked_at": utc_now(),
+        "query": cleaned_query,
+        "provider": cleaned_provider,
+        "mode": payload.get("mode") or ("routes" if cleaned_provider else "providers"),
+        "latency_ms": payload.get("latency_ms") if payload.get("latency_ms") is not None else wrapper.get("latency_ms"),
+        "providers": payload.get("providers") or [],
+        "candidates": payload.get("candidates") or [],
+    }
+
+
+def produck_execute_public_route(
+    settings: Settings,
+    *,
+    route_id: str,
+    path_params: dict[str, Any] | None = None,
+    query_params: dict[str, Any] | None = None,
+    client: Any | None = None,
+) -> dict[str, Any]:
+    """Execute a read-only GET route discovered via Produck MCP."""
+    cleaned_route = route_id.strip()
+    if ":get:" not in cleaned_route.lower():
+        raise ServiceError(
+            "read_only_route_required",
+            "Interactive explorer executes read-only GET routes only.",
+            status_code=422,
+            suggested_action="Pick a GET route from Produck search results.",
+        )
+    if not settings.produck_configured() and client is None:
+        return {
+            "configured": False,
+            "ok": False,
+            "route_id": cleaned_route,
+            "error": "PRODUCK_MCP_TOKEN is not configured",
+        }
+
+    from api_glue.providers.base import AuthBlocked
+    from api_glue.providers.produck import ProduckMCPClient
+
+    call_args: dict[str, Any] = {"route_id": cleaned_route}
+    if path_params:
+        call_args["path_params"] = path_params
+    if query_params:
+        call_args["query"] = query_params
+    code = (
+        "async () => {\n"
+        f"  const res = await produck.call({json.dumps(call_args)});\n"
+        "  return {\n"
+        f"    route_id: res?.route_id || {json.dumps(cleaned_route)},\n"
+        "    status: res?.status ?? null,\n"
+        "    latency_ms: res?.latency_ms ?? null,\n"
+        "    error: res?.error ?? null,\n"
+        "    errors: res?.errors ?? null,\n"
+        "    body_preview: JSON.stringify(res?.body ?? res).slice(0, 1200)\n"
+        "  };\n"
+        "}"
+    )
+    mcp = client if client is not None else ProduckMCPClient(settings)
+    try:
+        wrapper = mcp.execute(code)
+    except (ProviderError, AuthBlocked) as exc:
+        return {
+            "configured": True,
+            "ok": False,
+            "route_id": cleaned_route,
+            "error": f"{exc.code}: {exc.detail}",
+            "transport": "produck",
+            "checked_at": utc_now(),
+        }
+    result = wrapper.get("result") if isinstance(wrapper, dict) else None
+    payload = result if isinstance(result, dict) else {}
+    return {
+        "configured": True,
+        "ok": not bool(payload.get("error")),
+        "transport": "produck",
+        "checked_at": utc_now(),
+        **payload,
+    }
+
+
+def produck_run_chain_demo(
+    settings: Settings,
+    *,
+    city: str = "Bengaluru",
+    base: str = "USD",
+    quote: str = "INR",
+    client: Any | None = None,
+) -> dict[str, Any]:
+    """Run a live 3-API chained workflow through Produck MCP search + execute."""
+    cleaned_city = (city or "Bengaluru").strip()[:80]
+    cleaned_base = (base or "USD").strip().upper()[:6]
+    cleaned_quote = (quote or "INR").strip().upper()[:6]
+    if not settings.produck_configured() and client is None:
+        return {
+            "configured": False,
+            "ok": False,
+            "error": "PRODUCK_MCP_TOKEN is not configured",
+            "city": cleaned_city,
+            "pair": f"{cleaned_base}/{cleaned_quote}",
+            "steps": [],
+        }
+
+    from api_glue.providers.base import AuthBlocked
+    from api_glue.providers.produck import ProduckMCPClient
+
+    code = (
+        "async () => {\n"
+        f"  const city = {json.dumps(cleaned_city)};\n"
+        f"  const base = {json.dumps(cleaned_base)};\n"
+        f"  const quote = {json.dumps(cleaned_quote)};\n"
+        "  const geoFound = await produck.search('search city', { provider: 'open-meteo-geocoding', limit: 3 });\n"
+        "  const geoRoute = (geoFound.candidates || []).find(c => c.path.includes('search')) || geoFound.candidates[0];\n"
+        "  const geoRes = await produck.call({ route_id: geoRoute.routeId, query: { name: city, count: 1 } });\n"
+        "  const place = geoRes?.body?.results?.[0] || {};\n"
+        "  const lat = place.latitude;\n"
+        "  const lon = place.longitude;\n"
+        "  const wxFound = await produck.search('forecast', { provider: 'open-meteo', limit: 3 });\n"
+        "  const wxRoute = wxFound.candidates[0];\n"
+        "  const wxRes = (lat != null && lon != null)\n"
+        "    ? await produck.call({ route_id: wxRoute.routeId, query: { latitude: String(lat), longitude: String(lon) } })\n"
+        "    : { status: null, error: 'city_not_found' };\n"
+        "  const fxFound = await produck.search('exchange rate', { provider: 'frankfurter', limit: 3 });\n"
+        "  const fxRoute = (fxFound.candidates || []).find(c => c.path === '/rate/{base}/{quote}') || fxFound.candidates[0];\n"
+        "  const fxRes = await produck.call({ route_id: fxRoute.routeId, path_params: { base, quote } });\n"
+        "  return {\n"
+        "    steps: [\n"
+        "      {\n"
+        "        step: '1. Geocode City',\n"
+        "        provider: 'open-meteo-geocoding',\n"
+        "        route_id: geoRoute.routeId,\n"
+        "        status: geoRes?.status ?? null,\n"
+        "        latency_ms: geoRes?.latency_ms ?? null,\n"
+        "        summary: place.name ? `${place.name}, ${place.country || ''} (${lat}, ${lon})` : 'Not found',\n"
+        "        data: { name: place.name || null, country: place.country || null, latitude: lat ?? null, longitude: lon ?? null }\n"
+        "      },\n"
+        "      {\n"
+        "        step: '2. Weather Forecast',\n"
+        "        provider: 'open-meteo',\n"
+        "        route_id: wxRoute.routeId,\n"
+        "        status: wxRes?.status ?? null,\n"
+        "        latency_ms: wxRes?.latency_ms ?? null,\n"
+        "        summary: wxRes?.body?.timezone ? `${wxRes.body.timezone} (elev ${wxRes.body.elevation ?? '—'} m)` : (wxRes?.error || 'Unavailable'),\n"
+        "        data: { timezone: wxRes?.body?.timezone || null, elevation: wxRes?.body?.elevation ?? null, error: wxRes?.error || null }\n"
+        "      },\n"
+        "      {\n"
+        "        step: '3. Exchange Rate',\n"
+        "        provider: 'frankfurter',\n"
+        "        route_id: fxRoute.routeId,\n"
+        "        status: fxRes?.status ?? null,\n"
+        "        latency_ms: fxRes?.latency_ms ?? null,\n"
+        "        summary: fxRes?.body?.rate != null ? `1 ${fxRes.body.base} = ${fxRes.body.rate} ${fxRes.body.quote} (${fxRes.body.date})` : (fxRes?.error || 'Unavailable'),\n"
+        "        data: fxRes?.body || { error: fxRes?.error || null }\n"
+        "      }\n"
+        "    ]\n"
+        "  };\n"
+        "}"
+    )
+    mcp = client if client is not None else ProduckMCPClient(settings)
+    try:
+        wrapper = mcp.execute(code)
+    except (ProviderError, AuthBlocked) as exc:
+        return {
+            "configured": True,
+            "ok": False,
+            "error": f"{exc.code}: {exc.detail}",
+            "transport": "produck",
+            "checked_at": utc_now(),
+            "city": cleaned_city,
+            "pair": f"{cleaned_base}/{cleaned_quote}",
+            "steps": [],
+        }
+    result = wrapper.get("result") if isinstance(wrapper, dict) else None
+    steps = result.get("steps") if isinstance(result, dict) and isinstance(result.get("steps"), list) else []
+    all_ok = bool(steps) and all(isinstance(s, dict) and s.get("status") == 200 for s in steps)
+    return {
+        "configured": True,
+        "ok": all_ok,
+        "transport": "produck",
+        "checked_at": utc_now(),
+        "city": cleaned_city,
+        "pair": f"{cleaned_base}/{cleaned_quote}",
+        "steps": steps,
+        "latency_ms": wrapper.get("latency_ms"),
+    }
 
 
 # ------------------------------------------------------------ demo helpers

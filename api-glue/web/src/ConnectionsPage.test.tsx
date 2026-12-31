@@ -143,4 +143,154 @@ describe('ConnectionsPage', () => {
     renderApp('/connections');
     expect(await screen.findByText(/Local fixture bootstrap requires a loopback connection/)).toBeInTheDocument();
   });
+
+  it('runs the live Produck MCP probe and renders server and OpenRouter route details', async () => {
+    const user = userEvent.setup();
+
+    installFetchMock([
+      { path: '/health', respond: () => jsonResponse(healthFixture) },
+      { method: 'POST', path: '/api/session/local', respond: () => jsonResponse(localSession) },
+      { path: '/api/capabilities', respond: () => jsonResponse(sampleCapabilities) },
+      {
+        method: 'POST',
+        path: '/api/produck/live-probe',
+        respond: () =>
+          jsonResponse({
+            mode: 'fixture',
+            workspace: 'fixture',
+            checked_at: '2026-12-31T10:00:00Z',
+            configured: true,
+            reachable: true,
+            tools: ['search', 'execute'],
+            server_info: { name: 'produck-api-router', version: '0.2.0' },
+            discovery: { available: true, result: { total: 55, providers: [] }, latency_ms: 11 },
+            execution: { available: true, status: 'tested', latency_ms: 19 },
+            live_route_demo: {
+              ok: true,
+              route_id: 'openrouter:get:/audio/transcriptions/models',
+              status: 200,
+              model_count: 12,
+              sample_model: 'inworld/inworld-stt-1.5',
+              latency_ms: 148,
+            },
+            latency_ms: 210,
+          }),
+      },
+    ]);
+
+    renderApp('/connections');
+    expect(await screen.findByRole('heading', { name: 'Connections and capabilities' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Test live Produck MCP' }));
+
+    expect(await screen.findByRole('heading', { name: 'Live Produck MCP probe' })).toBeInTheDocument();
+    expect(screen.getByText(/produck-api-router/)).toBeInTheDocument();
+    expect(screen.getByText('55')).toBeInTheDocument();
+    expect(screen.getByText('tested')).toBeInTheDocument();
+    expect(screen.getByText('openrouter:get:/audio/transcriptions/models')).toBeInTheDocument();
+  });
+
+  it('runs the 3-API Produck chain and dynamic search -> execute explorer', async () => {
+    const user = userEvent.setup();
+
+    installFetchMock([
+      { path: '/health', respond: () => jsonResponse(healthFixture) },
+      { method: 'POST', path: '/api/session/local', respond: () => jsonResponse(localSession) },
+      { path: '/api/capabilities', respond: () => jsonResponse(sampleCapabilities) },
+      {
+        method: 'POST',
+        path: '/api/produck/chain-demo',
+        respond: () =>
+          jsonResponse({
+            configured: true,
+            ok: true,
+            transport: 'produck',
+            city: 'Bengaluru',
+            pair: 'USD/INR',
+            latency_ms: 820,
+            steps: [
+              {
+                step: '1. Geocode City',
+                provider: 'open-meteo-geocoding',
+                route_id: 'open-meteo-geocoding:get:/v1/search',
+                status: 200,
+                latency_ms: 120,
+                summary: 'Bengaluru, India (12.97194, 77.59369)',
+                data: {},
+              },
+              {
+                step: '2. Weather Forecast',
+                provider: 'open-meteo',
+                route_id: 'open-meteo:get:/v1/forecast',
+                status: 200,
+                latency_ms: 180,
+                summary: 'GMT (elev 920 m)',
+                data: {},
+              },
+              {
+                step: '3. Exchange Rate',
+                provider: 'frankfurter',
+                route_id: 'frankfurter:get:/rate/{base}/{quote}',
+                status: 200,
+                latency_ms: 95,
+                summary: '1 USD = 93.57 INR (2026-12-31)',
+                data: {},
+              },
+            ],
+          }),
+      },
+      {
+        method: 'POST',
+        path: '/api/produck/search',
+        respond: () =>
+          jsonResponse({
+            configured: true,
+            ok: true,
+            mode: 'routes',
+            query: 'exchange rate',
+            provider: 'frankfurter',
+            latency_ms: 110,
+            providers: [],
+            candidates: [
+              {
+                routeId: 'frankfurter:get:/rates',
+                providerId: 'frankfurter',
+                method: 'GET',
+                path: '/rates',
+                summary: 'List latest exchange rates',
+                auth_policy: 'public',
+                auth_status: 'public',
+                required_params: [],
+              },
+            ],
+          }),
+      },
+      {
+        method: 'POST',
+        path: '/api/produck/execute',
+        respond: () =>
+          jsonResponse({
+            configured: true,
+            ok: true,
+            route_id: 'frankfurter:get:/rates',
+            status: 200,
+            latency_ms: 88,
+            body_preview: '{"base":"EUR","rates":{"USD":1.08}}',
+          }),
+      },
+    ]);
+
+    renderApp('/connections');
+    expect(await screen.findByRole('heading', { name: 'Live Produck MCP Explorer' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Run 3-API Produck chain' }));
+    expect(await screen.findByText(/open-meteo-geocoding:get:\/v1\/search/)).toBeInTheDocument();
+    expect(screen.getByText(/open-meteo:get:\/v1\/forecast/)).toBeInTheDocument();
+    expect(screen.getByText(/frankfurter:get:\/rate\/\{base\}\/\{quote\}/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Search Produck routes' }));
+    expect(await screen.findByText('frankfurter:get:/rates')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Run via execute' }));
+    expect(await screen.findByText(/\{"base":"EUR","rates":\{"USD":1.08\}\}/)).toBeInTheDocument();
+  });
 });

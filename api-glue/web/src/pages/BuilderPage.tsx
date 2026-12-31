@@ -589,7 +589,6 @@ export function BuilderPage() {
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <p className="eyebrow">Builder</p>
           <h1>Describe the integration</h1>
           <p className="lede">
             Turn a plain-language requirement into a reviewed, portable GitHub → Linear → Discord workflow.
@@ -792,9 +791,41 @@ export function BuilderPage() {
             </div>
           )}
 
-          <div className="subpanel stack">
+        </section>
+
+        <div className="stack">
+          <section className="panel stack" aria-labelledby="preview-heading">
+            <div>
+              <h2 id="preview-heading">Workflow preview</h2>
+              <p className="subtle">Readable sequence of what the approved version will do.</p>
+            </div>
+            {!plan ? (
+              <EmptyState title="No plan draft yet">
+                Describe the integration on the left and generate a plan to inspect the trigger, criteria,
+                destinations, and allowed fields.
+              </EmptyState>
+            ) : (
+              <>
+                <PlanSequence plan={plan.plan} />
+                <details className="json-details">
+                  <summary>View plan JSON</summary>
+                  <pre className="wrap">{JSON.stringify(plan.plan, null, 2)}</pre>
+                </details>
+              </>
+            )}
+
+            {plan && preview && <PreviewDetails plan={plan.plan} preview={preview} />}
+            {plan && !preview && (
+              <EmptyState title="Evidence and expected writes">
+                Run a dry test with a synthetic issue to see the matched evidence phrase and the proposed task and
+                Discord message. No records are created during preview.
+              </EmptyState>
+            )}
+          </section>
+
+          <section className="panel stack" aria-labelledby="active-workflow-heading">
             <div className="row-between">
-              <h3>Active workflow</h3>
+              <h2 id="active-workflow-heading">Active workflow</h2>
               {managedWorkflow && (
                 <span className={`badge ${managedWorkflow.active ? 'badge-success' : 'badge-warning'}`}>
                   {managedWorkflow.active ? 'Active' : 'Paused'}
@@ -865,11 +896,11 @@ export function BuilderPage() {
                 {workflowMessage}
               </p>
             )}
-          </div>
+          </section>
 
           {items.length > 0 && (
-            <div className="subpanel stack">
-              <h3>Recent workflow versions</h3>
+            <section className="panel stack" aria-labelledby="recent-versions-heading">
+              <h2 id="recent-versions-heading">Recent workflow versions</h2>
               <ul className="recent-list">
                 {items.slice(0, 5).map((item) => (
                   <li key={item.id} className="recent-item">
@@ -894,38 +925,9 @@ export function BuilderPage() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
-        </section>
-
-        <section className="panel stack" aria-labelledby="preview-heading">
-          <div>
-            <h2 id="preview-heading">Workflow preview</h2>
-            <p className="subtle">Readable sequence of what the approved version will do.</p>
-          </div>
-          {!plan ? (
-            <EmptyState title="No plan draft yet">
-              Describe the integration on the left and generate a plan to inspect the trigger, criteria,
-              destinations, and allowed fields.
-            </EmptyState>
-          ) : (
-            <>
-              <PlanSequence plan={plan.plan} />
-              <details className="json-details">
-                <summary>View plan JSON</summary>
-                <pre className="wrap">{JSON.stringify(plan.plan, null, 2)}</pre>
-              </details>
-            </>
-          )}
-
-          {plan && preview && <PreviewDetails plan={plan.plan} preview={preview} />}
-          {plan && !preview && (
-            <EmptyState title="Evidence and expected writes">
-              Run a dry test with a synthetic issue to see the matched evidence phrase and the proposed task and
-              Discord message. No records are created during preview.
-            </EmptyState>
-          )}
-        </section>
+        </div>
       </div>
 
       <Modal
