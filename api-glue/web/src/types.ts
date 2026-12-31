@@ -309,6 +309,41 @@ export interface DemoDeliveryResponse {
   message?: string;
 }
 
+export interface ProduckLiveProbeResponse {
+  mode?: AppMode;
+  workspace?: string;
+  checked_at?: string;
+  configured: boolean;
+  reachable: boolean;
+  tools: string[];
+  server_info: { name?: string; version?: string };
+  discovery: {
+    available: boolean;
+    result?: {
+      total?: number;
+      providers?: { id: string; route_count: number; route_auth_counts?: Record<string, number> }[];
+    };
+    latency_ms?: number;
+  };
+  execution: {
+    available: boolean;
+    status: string;
+    detail?: string;
+    latency_ms?: number;
+  };
+  live_route_demo?: {
+    ok: boolean;
+    route_id?: string;
+    status?: number;
+    model_count?: number;
+    sample_model?: string | null;
+    latency_ms?: number | null;
+    error?: string;
+  };
+  latency_ms?: number;
+  error?: string;
+}
+
 export interface ActionMessageResponse {
   message?: string;
   state?: string;

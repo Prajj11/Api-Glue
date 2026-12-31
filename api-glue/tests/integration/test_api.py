@@ -559,3 +559,17 @@ def test_reconcile_and_decision_routes(client: TestClient, settings: Settings) -
     assert dismissed.status_code == 200
     assert dismissed.json()["state"] == "skipped"
     assert dismissed.json()["review_resolution"] == "dismissed"
+
+
+def test_produck_live_probe_requires_auth_and_handles_unconfigured(client: TestClient) -> None:
+    unauth = client.post("/api/produck/live-probe")
+    assert unauth.status_code == 401
+
+    headers = _auth_headers(client)
+    resp = client.post("/api/produck/live-probe", headers=headers)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["configured"] is False
+    assert body["reachable"] is False
+    assert body["execution"]["status"] == "not_configured"
+    assert "live_route_demo" not in body

@@ -17,6 +17,7 @@ import type {
   CapabilitiesResponse,
   CapabilityRow,
   ConnectionsCheckResponse,
+  ProduckLiveProbeResponse,
 } from '../types';
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -56,9 +57,9 @@ const SETUP_GROUPS = [
   {
     provider: 'Model',
     env: ['MODEL_PROVIDER', 'MODEL_ID', 'MODEL_API_KEY', 'MODEL_MAX_CALLS'],
-    scope: 'Optional Anthropic Messages API access for plan drafting and issue classification within MODEL_MAX_CALLS.',
+    scope: 'Optional OpenRouter (via Produck MCP) or Anthropic Messages API access for plan drafting and issue classification within MODEL_MAX_CALLS.',
     reconnect:
-      'Fixture mode is network-free and always uses the deterministic fixture planner/classifier even if model variables are set. For live model use set MODEL_PROVIDER=anthropic plus MODEL_ID and MODEL_API_KEY, restart, and monitor the call budget.',
+      'Fixture mode is network-free and always uses the deterministic fixture planner/classifier even if model variables are set. For live model use set MODEL_PROVIDER=produck_openrouter (with OpenRouter connected in Produck Dashboard -> Connections) or MODEL_PROVIDER=anthropic plus MODEL_ID and MODEL_API_KEY, restart, and monitor the call budget.',
   },
   {
     provider: 'Produck',
@@ -172,6 +173,7 @@ export function ConnectionsPage() {
   const queryClient = useQueryClient();
   const [setupOpen, setSetupOpen] = useState(false);
   const [lastReport, setLastReport] = useState<ConnectionsCheckResponse | null>(null);
+  const [liveProbe, setLiveProbe] = useState<ProduckLiveProbeResponse | null>(null);
 
   const capabilitiesQuery = useQuery({
     queryKey: ['capabilities'],
@@ -187,6 +189,22 @@ export function ConnectionsPage() {
     },
     onError: (err) => {
       announce('Connection check failed. Inspect the error details.');
+      void err;
+    },
+  });
+
+  const liveProbeMutation = useMutation({
+    mutationFn: () => apiRequest<ProduckLiveProbeResponse>('/api/produck/live-probe', { method: 'POST' }),
+    onSuccess: (data) => {
+      setLiveProbe(data);
+      announce(
+        data.reachable
+          ? `Live Produck MCP probe succeeded (${data.tools.join(', ')}).`
+          : 'Live Produck MCP probe completed: router not reachable or not configured.',
+      );
+    },
+    onError: (err) => {
+      announce('Live Produck MCP probe failed.');
       void err;
     },
   });
@@ -218,6 +236,14 @@ export function ConnectionsPage() {
           </button>
           <button
             type="button"
+            className="secondary"
+            onClick={() => liveProbeMutation.mutate()}
+            disabled={liveProbeMutation.isPending || capabilitiesQuery.isLoading}
+          >
+            {liveProbeMutation.isPending ? 'Probing Produck…' : 'Test live Produck MCP'}
+          </button>
+          <button
+            type="button"
             className="primary"
             onClick={() => checkMutation.mutate()}
             disabled={checking || capabilitiesQuery.isLoading}
@@ -240,6 +266,7 @@ export function ConnectionsPage() {
         </div>
       )}
       {checkMutation.error && <ErrorNote error={checkMutation.error} />}
+      {liveProbeMutation.error && <ErrorNote error={liveProbeMutation.error} />}
 
       {capabilities && (
         <section className="panel stack" aria-labelledby="workspace-heading">
@@ -301,6 +328,89 @@ export function ConnectionsPage() {
             <code>APP_MODE=fixture</code> and <code>DATABASE_PATH=./var/fixture.sqlite3</code> in local{' '}
             <code>.env</code>, then restarting the API.
           </p>
+        </section>
+      )}
+
+      {liveProbe && (
+        <section className="panel stack" aria-labelledby="produck-live-heading">
+          <div className="row-between wrap-gap">
+            <div>
+              <h2 id="produck-live-heading">Live Produck MCP probe</h2>
+              <p className="subtle small">
+                {liveProbe.checked_at
+                  ? `Checked ${formatTime(liveProbe.checked_at)} · read-only discovery & public route test`
+                  : 'Read-only discovery & public route test'}
+              </p>
+            </div>
+            <TransportBadge transport="produck" />
+          </div>
+          <dl className="meta-grid">
+            <div>
+              <dt>Server</dt>
+              <dd className="mono">
+                {liveProbe.server_info.name || '—'}
+                {liveProbe.server_info.version ? ` v${liveProbe.server_info.version}` : ''}
+              </dd>
+            </div>
+            <div>
+              <dt>Reachable</dt>
+              <dd>{liveProbe.reachable ? 'Yes' : 'No'}</dd>
+            </div>
+            <div>
+              <dt>Tools</dt>
+              <dd className="mono">{liveProbe.tools.length ? liveProbe.tools.join(', ') : '—'}</dd>
+            </div>
+            <div>
+              <dt>Services indexed</dt>
+              <dd>{liveProbe.discovery.result?.total ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>Execution status</dt>
+              <dd className="mono">{liveProbe.execution.status}</dd>
+            </div>
+            {liveProbe.latency_ms != null && (
+              <div>
+                <dt>Total latency</dt>
+                <dd>{liveProbe.latency_ms} ms</dd>
+              </div>
+            )}
+          </dl>
+          {liveProbe.error && <p className="verification-note small">{liveProbe.error}</p>}
+          {liveProbe.live_route_demo && (
+            <div className="stack">
+              <p className="label">Public OpenRouter route test</p>
+              {liveProbe.live_route_demo.ok ? (
+                <dl className="meta-grid">
+                  <div>
+                    <dt>Route</dt>
+                    <dd className="mono wrap">{liveProbe.live_route_demo.route_id}</dd>
+                  </div>
+                  <div>
+                    <dt>HTTP status</dt>
+                    <dd>{liveProbe.live_route_demo.status ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Models returned</dt>
+                    <dd>{liveProbe.live_route_demo.model_count ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Sample model</dt>
+                    <dd className="mono wrap">{liveProbe.live_route_demo.sample_model || '—'}</dd>
+                  </div>
+                  {liveProbe.live_route_demo.latency_ms != null && (
+                    <div>
+                      <dt>Route latency</dt>
+                      <dd>{liveProbe.live_route_demo.latency_ms} ms</dd>
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <p className="verification-note small">
+                  Live route check failed: {liveProbe.live_route_demo.error || 'unknown error'}
+                </p>
+              )}
+            </div>
+          )}
         </section>
       )}
 

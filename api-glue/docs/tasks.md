@@ -53,7 +53,7 @@ One developer, 48 elapsed hours. These are planning windows with time for breaks
 
 **Exit check** — Show actual matching provider IDs or record precisely which operation remains blocked.
 
-*Partial: Produck discovery/execute adapters and mocked tests are complete, but runtime Produck `execute` is blocked with HTTP 401 and discovery has no Linear routes. Direct adapters, GraphQL HTTP-200 error rejection, Discord read-back, GitHub read, and redaction are covered by mocked HTTP tests. Live identity validation and one authorized live GitHub→Linear→Discord run are blocked by absent live credentials/authorization. Matching fixture provider IDs are verified; every live operation is recorded as blocked/untested in [memory](memory.md).*
+*Partial: Live Produck MCP `produck-api-router v0.2.0` `search` (55 services) and `execute` (`status: tested`, public `openrouter:get:/audio/transcriptions/models` HTTP 200) are now verified, and `ProduckOpenRouterModelClient` + `POST /api/produck/live-probe` are implemented. Managed GitHub/Discord/OpenRouter chat routes still return `connect_required` until linked in Produck Dashboard → Connections, and discovery has no Linear routes. Direct adapters, GraphQL HTTP-200 error rejection, Discord read-back, GitHub read, and redaction are covered by mocked HTTP tests. Live identity validation and one authorized live GitHub→Linear→Discord run remain pending account connections/authorization.*
 
 ## T5 · Recovery · 22–28 h · depends on T2 and provider contracts
 
@@ -93,7 +93,7 @@ One developer, 48 elapsed hours. These are planning windows with time for breaks
 - [ ] Write README setup, troubleshooting, reset instructions and limitations. Record a timed rehearsal using [the script](appflow.md).
 - [x] Update memory and report real vs simulated operations, Produck trace, test counts, export status and known limitations.
 
-**Partial:** README setup/troubleshooting/reset/limitations and test evidence are in place; the fixture path was repeated from fresh state in a clean export and fresh local UI database. A timed rehearsal using live provider resources was not recorded because live authorization/credentials are unavailable; no Playwright suite was committed (browser checks used the OpenCode browser and headless Chromium metrics).
+**Partial:** README setup/troubleshooting/reset/limitations, Quackathon write-up, and live Produck MCP probe evidence are in place; the fixture path was repeated from fresh state in a clean export and fresh local UI database. A timed <3 min demo video recording and live provider writes remain pending account connections/authorization; no Playwright suite was committed (browser checks used the OpenCode browser and headless Chromium metrics).
 
 ## Scope cuts
 

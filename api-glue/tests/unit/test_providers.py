@@ -574,3 +574,48 @@ def test_transport_policy_selects_produck_only_when_explicitly_enabled() -> None
 
     unconfigured = _live_settings(produck_mcp_token="", produck_execution_enabled=True)
     assert unconfigured.transport_for(Provider.DISCORD) == Transport.DIRECT
+
+
+def test_settings_parses_comma_origins_and_blank_repo_id() -> None:
+    settings = Settings(allowed_origins="http://a:1, http://b:2", github_repository_id="")  # type: ignore[arg-type]
+    assert settings.allowed_origins == ["http://a:1", "http://b:2"]
+    assert settings.github_repository_id is None
+
+
+def test_produck_openrouter_model_client_success_and_auth_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api_glue.core.model_client import (
+        ModelUnavailable,
+        ProduckOpenRouterModelClient,
+        model_client_for,
+    )
+
+    settings = _live_settings(
+        model_provider="produck_openrouter",
+        produck_mcp_token="prod-token",
+        produck_execution_enabled=True,
+    )
+    client = model_client_for(settings)
+    assert isinstance(client, ProduckOpenRouterModelClient)
+    assert client.available is True
+
+    def fake_ok(self: ProduckMCPClient, code: str) -> dict[str, Any]:
+        assert "openrouter:post:/chat/completions" in code
+        assert "async () =>" in code
+        return {
+            "result": {
+                "status": 200,
+                "body": {"choices": [{"message": {"content": '{"ok": true, "decision": "qualify"}'}}]},
+            }
+        }
+
+    monkeypatch.setattr(ProduckMCPClient, "execute", fake_ok)
+    parsed = client.call_json(system="Return JSON", user="Check outage")
+    assert parsed == {"ok": True, "decision": "qualify"}
+
+    def fake_auth_blocked(self: ProduckMCPClient, code: str) -> dict[str, Any]:
+        del code
+        raise AuthBlocked("not connected")
+
+    monkeypatch.setattr(ProduckMCPClient, "execute", fake_auth_blocked)
+    with pytest.raises(ModelUnavailable, match="OpenRouter is not connected"):
+        client.call_json(system="Return JSON", user="Check outage")

@@ -326,6 +326,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def check_connections() -> dict[str, Any]:
         return service.check_connections(resolved)
 
+    @app.post("/api/produck/live-probe", dependencies=[auth])
+    def probe_produck_live() -> dict[str, Any]:
+        return service.probe_produck_live(resolved)
+
     @app.post("/api/plans", status_code=201, dependencies=[auth])
     def create_plan(body: PromptRequest) -> dict[str, Any]:
         return service.create_plan(resolved, body.prompt, criteria=body.criteria)

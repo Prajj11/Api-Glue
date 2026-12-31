@@ -1497,7 +1497,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
             "live_model_note": (
                 "Fixture mode is network-free and always uses the deterministic fixture planner/classifier."
                 if settings.is_fixture
-                else "Live Anthropic adapter requires MODEL_PROVIDER=anthropic, MODEL_ID, and MODEL_API_KEY."
+                else "Live model supports MODEL_PROVIDER=produck_openrouter (via Produck MCP) or MODEL_PROVIDER=anthropic with MODEL_ID and MODEL_API_KEY."
             ),
         },
         "transport_policy": {
@@ -1523,6 +1523,46 @@ def capabilities(settings: Settings) -> dict[str, Any]:
 def check_connections(settings: Settings) -> dict[str, Any]:
     """Run safe read-only probes and persist sanitized capability evidence."""
     return run_connection_checks(settings)
+
+
+def probe_produck_live(
+    settings: Settings,
+    *,
+    client: Any | None = None,
+) -> dict[str, Any]:
+    """Run a live read-only Produck MCP probe and one public OpenRouter route check."""
+    from api_glue.providers.base import AuthBlocked
+    from api_glue.providers.produck import ProduckMCPClient
+
+    mcp = client if client is not None else ProduckMCPClient(settings)
+    report: dict[str, Any] = mcp.probe()
+    report["mode"] = settings.app_mode.value
+    report["workspace"] = workspace_name(settings)
+    report["checked_at"] = utc_now()
+
+    if report.get("reachable") and report.get("execution", {}).get("available"):
+        demo_code = (
+            "async () => {\n"
+            "  const res = await produck.call({ route_id: 'openrouter:get:/audio/transcriptions/models' });\n"
+            "  const items = Array.isArray(res?.body?.data) ? res.body.data : [];\n"
+            "  return {\n"
+            "    route_id: res?.route_id || 'openrouter:get:/audio/transcriptions/models',\n"
+            "    status: res?.status ?? 200,\n"
+            "    model_count: items.length,\n"
+            "    sample_model: items[0]?.id || null,\n"
+            "    latency_ms: res?.latency_ms ?? null\n"
+            "  };\n"
+            "}"
+        )
+        try:
+            demo = mcp.execute(demo_code)
+            raw_result = demo.get("result") if isinstance(demo, dict) else None
+            payload = raw_result if isinstance(raw_result, dict) else {}
+            report["live_route_demo"] = {"ok": True, **payload}
+        except (ProviderError, AuthBlocked) as exc:
+            report["live_route_demo"] = {"ok": False, "error": exc.code}
+
+    return report
 
 
 # ------------------------------------------------------------ demo helpers

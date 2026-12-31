@@ -108,10 +108,85 @@ class LiveModelClient:
         return extract_json_object("\n".join(texts))
 
 
-def model_client_for(settings: Settings) -> LiveModelClient | None:
+class ProduckOpenRouterModelClient:
+    """OpenRouter chat-completions client routed through Produck MCP `execute`."""
+
+    provider = "produck_openrouter"
+    route_id = "openrouter:post:/chat/completions"
+
+    def __init__(self, settings: Settings, *, timeout_seconds: float = 30.0) -> None:
+        self.settings = settings
+        self.timeout_seconds = timeout_seconds
+
+    @property
+    def available(self) -> bool:
+        return self.settings.model_provider == "produck_openrouter" and self.settings.produck_configured()
+
+    def call_json(self, *, system: str, user: str, max_tokens: int = 900) -> dict[str, Any]:
+        """Call OpenRouter via Produck MCP and parse one strict JSON object."""
+        if not self.available:
+            raise ModelUnavailable("Produck OpenRouter is not configured; set PRODUCK_MCP_TOKEN")
+        from api_glue.providers.base import AuthBlocked, ProviderError
+        from api_glue.providers.produck import ProduckMCPClient
+
+        model = self.settings.model_id or "openai/gpt-4o-mini"
+        args = {
+            "body": {
+                "model": model,
+                "max_tokens": max_tokens,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            }
+        }
+        code = (
+            "async () => {\n"
+            f"  const res = await produck.call({{ route_id: {json.dumps(self.route_id)}, body: {json.dumps(args['body'])} }});\n"
+            "  return { status: res?.status, body: res?.body ?? res };\n"
+            "}"
+        )
+        client = ProduckMCPClient(self.settings, timeout_seconds=self.timeout_seconds)
+        try:
+            wrapper = client.execute(code)
+        except AuthBlocked as exc:
+            raise ModelUnavailable(
+                "OpenRouter is not connected in Produck Dashboard -> Connections."
+            ) from exc
+        except ProviderError as exc:
+            raise ModelUnavailable(f"Produck OpenRouter MCP call failed: {exc.code}") from exc
+
+        result = wrapper.get("result") if isinstance(wrapper, dict) else None
+        status = result.get("status") if isinstance(result, dict) else None
+        if isinstance(status, int) and status in {401, 403}:
+            raise ModelUnavailable(
+                "OpenRouter returned HTTP "
+                f"{status} via Produck MCP; connect OpenRouter in Produck Dashboard -> Connections."
+            )
+        if isinstance(status, int) and status >= 400:
+            raise ModelResponseError(f"OpenRouter returned HTTP {status} via Produck MCP")
+        body = result.get("body") if isinstance(result, dict) else result
+        if isinstance(body, str):
+            return extract_json_object(body)
+        choices = body.get("choices") if isinstance(body, dict) else None
+        if not isinstance(choices, list) or not choices:
+            raise ModelResponseError("OpenRouter response missing choices")
+        message = choices[0].get("message") if isinstance(choices[0], dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str):
+            raise ModelResponseError("OpenRouter response missing message content")
+        return extract_json_object(content)
+
+
+ModelClient = LiveModelClient | ProduckOpenRouterModelClient
+
+
+def model_client_for(settings: Settings) -> ModelClient | None:
     """Return a live client only in live mode with an explicit live model provider."""
     if settings.app_mode == AppMode.FIXTURE:
         return None
+    if settings.model_provider == "produck_openrouter":
+        return ProduckOpenRouterModelClient(settings)
     if settings.model_provider != "anthropic":
         return None
     return LiveModelClient(settings)

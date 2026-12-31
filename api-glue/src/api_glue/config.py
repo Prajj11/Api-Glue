@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from api_glue.core.models import AppMode, Provider, Transport
 
@@ -46,7 +47,7 @@ class Settings(BaseSettings):
     discord_webhook_url: SecretStr | None = None
     discord_channel_alias: str = "bugs"
 
-    model_provider: Literal["fixture", "anthropic"] = "fixture"
+    model_provider: Literal["fixture", "anthropic", "produck_openrouter"] = "fixture"
     model_id: str = ""
     model_api_key: SecretStr | None = None
     model_base_url: str = "https://api.anthropic.com"
@@ -62,14 +63,29 @@ class Settings(BaseSettings):
     produck_mcp_token: SecretStr | None = None
     produck_execution_enabled: bool = False
 
-    allowed_origins: list[str] = Field(
+    allowed_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
+
+    @field_validator("github_repository_id", mode="before")
+    @classmethod
+    def parse_optional_int(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def parse_origins(cls, value: object) -> object:
         if isinstance(value, str):
+            stripped = value.strip()
+            if stripped.startswith("["):
+                try:
+                    parsed = json.loads(stripped)
+                    if isinstance(parsed, list):
+                        return [str(item).strip() for item in parsed if str(item).strip()]
+                except json.JSONDecodeError:
+                    pass
             return [item.strip() for item in value.split(",") if item.strip()]
         return value
 
@@ -162,6 +178,8 @@ class Settings(BaseSettings):
         return missing
 
     def model_available(self) -> bool:
+        if self.model_provider == "produck_openrouter":
+            return self.produck_configured()
         return (
             self.model_provider == "anthropic"
             and bool(self.model_id)
