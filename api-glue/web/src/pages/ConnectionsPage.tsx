@@ -17,7 +17,10 @@ import type {
   CapabilitiesResponse,
   CapabilityRow,
   ConnectionsCheckResponse,
+  ProduckChainResponse,
+  ProduckExecuteResponse,
   ProduckLiveProbeResponse,
+  ProduckSearchResponse,
 } from '../types';
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -174,6 +177,14 @@ export function ConnectionsPage() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [lastReport, setLastReport] = useState<ConnectionsCheckResponse | null>(null);
   const [liveProbe, setLiveProbe] = useState<ProduckLiveProbeResponse | null>(null);
+  const [chainCity, setChainCity] = useState('Bengaluru');
+  const [chainBase, setChainBase] = useState('USD');
+  const [chainQuote, setChainQuote] = useState('INR');
+  const [chainResult, setChainResult] = useState<ProduckChainResponse | null>(null);
+  const [searchQuery, setSearchQuery] = useState('exchange rate');
+  const [searchProvider, setSearchProvider] = useState('frankfurter');
+  const [searchResult, setSearchResult] = useState<ProduckSearchResponse | null>(null);
+  const [executeResult, setExecuteResult] = useState<ProduckExecuteResponse | null>(null);
 
   const capabilitiesQuery = useQuery({
     queryKey: ['capabilities'],
@@ -206,6 +217,47 @@ export function ConnectionsPage() {
     onError: (err) => {
       announce('Live Produck MCP probe failed.');
       void err;
+    },
+  });
+
+  const chainMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<ProduckChainResponse>('/api/produck/chain-demo', {
+        method: 'POST',
+        body: { city: chainCity, base: chainBase, quote: chainQuote },
+      }),
+    onSuccess: (data) => {
+      setChainResult(data);
+      announce(
+        data.ok
+          ? `3-API Produck chain succeeded (${data.steps.length} steps).`
+          : '3-API Produck chain completed with warnings or errors.',
+      );
+    },
+  });
+
+  const searchMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<ProduckSearchResponse>('/api/produck/search', {
+        method: 'POST',
+        body: { query: searchQuery, provider: searchProvider.trim() || null, limit: 5 },
+      }),
+    onSuccess: (data) => {
+      setSearchResult(data);
+      setExecuteResult(null);
+      announce(`Produck search returned ${data.candidates.length || data.providers.length} matches.`);
+    },
+  });
+
+  const executeMutation = useMutation({
+    mutationFn: (routeId: string) =>
+      apiRequest<ProduckExecuteResponse>('/api/produck/execute', {
+        method: 'POST',
+        body: { route_id: routeId },
+      }),
+    onSuccess: (data) => {
+      setExecuteResult(data);
+      announce(`Produck execute finished for ${data.route_id ?? 'route'}.`);
     },
   });
 
@@ -413,6 +465,167 @@ export function ConnectionsPage() {
           )}
         </section>
       )}
+
+      <section className="panel stack" aria-labelledby="produck-explorer-heading">
+        <div className="row-between wrap-gap">
+          <div>
+            <h2 id="produck-explorer-heading">Live Produck MCP Explorer</h2>
+            <p className="subtle small">
+              Discover and run real public APIs dynamically through Produck MCP <code>search</code> and{' '}
+              <code>execute</code> (read-only GET routes only; zero OAuth needed).
+            </p>
+          </div>
+          <TransportBadge transport="produck" />
+        </div>
+
+        <div className="stack">
+          <h3>3-API multi-service chain (geocoding → weather → exchange rate)</h3>
+          <div className="actions wrap-gap">
+            <label className="small">
+              City{' '}
+              <input
+                type="text"
+                value={chainCity}
+                onChange={(e) => setChainCity(e.target.value)}
+                aria-label="Chain city"
+              />
+            </label>
+            <label className="small">
+              Base{' '}
+              <input
+                type="text"
+                value={chainBase}
+                onChange={(e) => setChainBase(e.target.value)}
+                aria-label="Chain base currency"
+                style={{ width: '5rem' }}
+              />
+            </label>
+            <label className="small">
+              Quote{' '}
+              <input
+                type="text"
+                value={chainQuote}
+                onChange={(e) => setChainQuote(e.target.value)}
+                aria-label="Chain quote currency"
+                style={{ width: '5rem' }}
+              />
+            </label>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => chainMutation.mutate()}
+              disabled={chainMutation.isPending}
+            >
+              {chainMutation.isPending ? 'Running 3-API chain…' : 'Run 3-API Produck chain'}
+            </button>
+          </div>
+          {chainMutation.error && <ErrorNote error={chainMutation.error} />}
+          {chainResult && (
+            <div className="stack">
+              {chainResult.error && <p className="verification-note small">{chainResult.error}</p>}
+              {chainResult.steps.length > 0 && (
+                <ul className="compact-list">
+                  {chainResult.steps.map((item) => (
+                    <li key={item.step}>
+                      <strong>{item.step}</strong> · <code>{item.route_id}</code> · HTTP {item.status ?? '—'} ·{' '}
+                      {item.summary}
+                      {item.latency_ms != null ? ` (${item.latency_ms} ms)` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <hr />
+
+        <div className="stack">
+          <h3>Dynamic search → execute</h3>
+          <div className="actions wrap-gap">
+            <label className="small">
+              Query{' '}
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Produck search query"
+              />
+            </label>
+            <label className="small">
+              Provider (optional){' '}
+              <input
+                type="text"
+                value={searchProvider}
+                onChange={(e) => setSearchProvider(e.target.value)}
+                aria-label="Produck search provider"
+                placeholder="frankfurter"
+              />
+            </label>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => searchMutation.mutate()}
+              disabled={searchMutation.isPending || !searchQuery.trim()}
+            >
+              {searchMutation.isPending ? 'Searching Produck…' : 'Search Produck routes'}
+            </button>
+          </div>
+          {searchMutation.error && <ErrorNote error={searchMutation.error} />}
+          {searchResult && (
+            <div className="stack">
+              {searchResult.error && <p className="verification-note small">{searchResult.error}</p>}
+              {searchResult.providers.length > 0 && (
+                <ul className="compact-list">
+                  {searchResult.providers.map((p) => (
+                    <li key={p.id}>
+                      <strong>{p.name}</strong> (<code>{p.id}</code>) · {p.route_count ?? '—'} routes
+                      {p.category ? ` · ${p.category}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {searchResult.candidates.length > 0 && (
+                <ul className="compact-list">
+                  {searchResult.candidates.map((c) => {
+                    const canRun =
+                      c.method.toUpperCase() === 'GET' &&
+                      c.auth_status === 'public' &&
+                      c.required_params.length === 0;
+                    return (
+                      <li key={c.routeId}>
+                        <code>{c.routeId}</code> · {c.auth_status || c.auth_policy || 'unknown'}
+                        {c.summary ? ` — ${c.summary}` : ''}{' '}
+                        {canRun && (
+                          <button
+                            type="button"
+                            className="secondary small"
+                            onClick={() => executeMutation.mutate(c.routeId)}
+                            disabled={executeMutation.isPending}
+                          >
+                            {executeMutation.isPending ? 'Running…' : 'Run via execute'}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+          {executeMutation.error && <ErrorNote error={executeMutation.error} />}
+          {executeResult && (
+            <div className="stack">
+              <p className="label">
+                Execute result · <code>{executeResult.route_id}</code> · HTTP {executeResult.status ?? '—'}
+                {executeResult.latency_ms != null ? ` (${executeResult.latency_ms} ms)` : ''}
+              </p>
+              {executeResult.error && <p className="verification-note small">{executeResult.error}</p>}
+              {executeResult.body_preview && <pre className="wrap">{executeResult.body_preview}</pre>}
+            </div>
+          )}
+        </div>
+      </section>
 
       <section className="stack" aria-labelledby="capabilities-heading">
         <div className="row-between wrap-gap">

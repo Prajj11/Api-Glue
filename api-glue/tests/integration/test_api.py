@@ -573,3 +573,33 @@ def test_produck_live_probe_requires_auth_and_handles_unconfigured(client: TestC
     assert body["reachable"] is False
     assert body["execution"]["status"] == "not_configured"
     assert "live_route_demo" not in body
+
+
+def test_produck_explorer_routes_auth_validation_and_unconfigured(client: TestClient) -> None:
+    assert client.post("/api/produck/search", json={"query": "weather"}).status_code == 401
+    assert client.post("/api/produck/execute", json={"route_id": "frankfurter:get:/rates"}).status_code == 401
+    assert client.post("/api/produck/chain-demo", json={}).status_code == 401
+
+    headers = _auth_headers(client)
+
+    search_resp = client.post(
+        "/api/produck/search", headers=headers, json={"query": "exchange rate", "provider": "frankfurter", "limit": 5}
+    )
+    assert search_resp.status_code == 200
+    assert search_resp.json()["configured"] is False
+
+    bad_exec = client.post(
+        "/api/produck/execute", headers=headers, json={"route_id": "discord:post:/webhooks/1/2"}
+    )
+    assert bad_exec.status_code == 422
+    assert bad_exec.json()["error"]["code"] == "read_only_route_required"
+
+    ok_exec = client.post("/api/produck/execute", headers=headers, json={"route_id": "frankfurter:get:/rates"})
+    assert ok_exec.status_code == 200
+    assert ok_exec.json()["configured"] is False
+
+    chain_resp = client.post(
+        "/api/produck/chain-demo", headers=headers, json={"city": "Bengaluru", "base": "USD", "quote": "INR"}
+    )
+    assert chain_resp.status_code == 200
+    assert chain_resp.json()["configured"] is False

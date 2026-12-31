@@ -344,6 +344,74 @@ export interface ProduckLiveProbeResponse {
   error?: string;
 }
 
+export interface ProduckSearchProvider {
+  id: string;
+  name: string;
+  category: string | null;
+  route_count: number | null;
+  auth_mode: string | null;
+}
+
+export interface ProduckSearchCandidate {
+  routeId: string;
+  providerId: string;
+  method: string;
+  path: string;
+  summary: string;
+  auth_policy: string | null;
+  auth_status: string | null;
+  required_params: string[];
+}
+
+export interface ProduckSearchResponse {
+  configured: boolean;
+  ok: boolean;
+  transport?: string;
+  checked_at?: string;
+  mode: string;
+  query: string;
+  provider: string | null;
+  latency_ms?: number | null;
+  providers: ProduckSearchProvider[];
+  candidates: ProduckSearchCandidate[];
+  error?: string;
+}
+
+export interface ProduckExecuteResponse {
+  configured: boolean;
+  ok: boolean;
+  transport?: string;
+  checked_at?: string;
+  route_id?: string;
+  status?: number | null;
+  latency_ms?: number | null;
+  body_preview?: string;
+  error?: string | null;
+  errors?: unknown;
+}
+
+export interface ProduckChainStep {
+  step: string;
+  provider: string;
+  route_id: string;
+  status: number | null;
+  latency_ms: number | null;
+  summary: string;
+  data: Record<string, unknown>;
+}
+
+export interface ProduckChainResponse {
+  configured: boolean;
+  ok: boolean;
+  transport?: string;
+  checked_at?: string;
+  city: string;
+  pair: string;
+  steps: ProduckChainStep[];
+  latency_ms?: number | null;
+  error?: string;
+}
+
 export interface ActionMessageResponse {
   message?: string;
   state?: string;

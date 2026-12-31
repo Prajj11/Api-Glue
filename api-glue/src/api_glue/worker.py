@@ -159,8 +159,8 @@ class RunWorker:
 
     def claim_next(self) -> str | None:
         """Recover expired leases and atomically claim one due run."""
-        now = utc_now()
         with transaction(self.settings.database_path) as conn:
+            now = utc_now()
             self._recover_expired(conn, now)
             candidate = conn.execute(
                 "SELECT * FROM execution_runs WHERE mode = ? AND state IN ('queued', 'retry_wait') "

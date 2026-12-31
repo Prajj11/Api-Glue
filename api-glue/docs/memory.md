@@ -58,6 +58,14 @@ Next runnable action
 ## Session updates
 
 ```text
+2026-12-31 UTC — Added interactive Produck MCP search/execute explorer, 3-API live chain, Vite proxy env, and export re-verification
+Changed paths: api-glue/src/api_glue/worker.py, api-glue/src/api_glue/core/service.py, api-glue/src/api_glue/api/main.py, api-glue/web/src/types.ts, api-glue/web/src/pages/ConnectionsPage.tsx, api-glue/web/vite.config.ts, api-glue/tests/integration/test_api.py, api-glue/web/src/ConnectionsPage.test.tsx, README.md, api-glue/docs/memory.md.
+Observed behavior: moved `utc_now()` inside SQLite BEGIN IMMEDIATE lock in `RunWorker.claim_next()` (10/10 stress passes on `test_two_workers_cannot_double_claim_or_double_write`); added authenticated `POST /api/produck/search`, read-only GET `POST /api/produck/execute`, and `POST /api/produck/chain-demo` (open-meteo-geocoding -> open-meteo -> frankfurter with string lat/lon); added interactive Live Produck MCP Explorer panel in `ConnectionsPage`; added `VITE_API_TARGET` support in `vite.config.ts` (default `http://127.0.0.1:8000`).
+Export verification (Windows, clean env without PYTHONPATH/tokens): `api-glue-1548edb01cc47f2e.zip` (44 entries, 165,698 bytes) ran `python -m api_glue demo --fixture critical` (exit 0) and `python -m pytest -q` (5 passed, 1 warning).
+Remaining blocker: connect GitHub, Discord, and OpenRouter in Produck Dashboard -> Connections for live end-to-end issue triage; record <3 min demo video.
+```
+
+```text
 2026-12-31 UTC — Verified live Produck MCP search/execute, added OpenRouter MCP model client & UI probe
 Changed paths: api-glue/src/api_glue/config.py, api-glue/src/api_glue/core/model_client.py, api-glue/src/api_glue/providers/produck.py, api-glue/src/api_glue/worker.py, api-glue/src/api_glue/core/service.py, api-glue/src/api_glue/api/main.py, api-glue/web/src/types.ts, api-glue/web/src/pages/ConnectionsPage.tsx, unit/integration/frontend tests, docs/memory.md, docs/tasks.md, README.md.
 Observed behavior: updated ProduckMCPClient and _execute_js to official async arrow-function Code Mode; fixed pydantic-settings parsing for comma-separated ALLOWED_ORIGINS and blank GITHUB_REPOSITORY_ID; added ProduckOpenRouterModelClient (MODEL_PROVIDER=produck_openrouter) calling openrouter:post:/chat/completions via Produck MCP; added authenticated POST /api/produck/live-probe and "Test live Produck MCP" UI panel in ConnectionsPage without altering fixture-offline POST /api/connections/check.
