@@ -320,7 +320,7 @@ export function ConnectionsPage() {
       {liveProbeMutation.error && <ErrorNote error={liveProbeMutation.error} />}
 
       {capabilities && (
-        <section className="panel stack" aria-labelledby="workspace-heading">
+        <section className="panel workspace-panel stack" aria-labelledby="workspace-heading">
           <div className="row-between wrap-gap">
             <div>
               <h2 id="workspace-heading">Workspace</h2>
@@ -334,7 +334,7 @@ export function ConnectionsPage() {
               {mode === 'fixture' ? 'Fixture mode' : 'Live mode'}
             </span>
           </div>
-          <dl className="meta-grid">
+          <dl className="stat-strip">
             <div>
               <dt>Workspace</dt>
               <dd>{workspace}</dd>
@@ -355,30 +355,31 @@ export function ConnectionsPage() {
               <dd>{capabilities.checked ? 'Recorded' : 'No checks yet'}</dd>
             </div>
           </dl>
-          <p className="subtle small">{capabilities.model.live_model_note}</p>
-          <div>
-            <p className="label">Transport policy</p>
-            <div className="chip-row">
-              <span className="chip">
-                GitHub trigger: <strong>{capabilities.transport_policy.github_trigger}</strong>
-              </span>
-              <span className="chip">
-                GitHub read: <strong>{capabilities.transport_policy.github_read}</strong>
-              </span>
-              <span className="chip">
-                Linear: <strong>{capabilities.transport_policy.linear}</strong>
-              </span>
-              <span className="chip">
-                Discord: <strong>{capabilities.transport_policy.discord}</strong>
-              </span>
+          <div className="workspace-footer">
+            <div className="stack-tight">
+              <p className="label">Transport policy</p>
+              <div className="chip-row">
+                <span className="chip">
+                  GitHub trigger: <strong>{capabilities.transport_policy.github_trigger}</strong>
+                </span>
+                <span className="chip">
+                  GitHub read: <strong>{capabilities.transport_policy.github_read}</strong>
+                </span>
+                <span className="chip">
+                  Linear: <strong>{capabilities.transport_policy.linear}</strong>
+                </span>
+                <span className="chip">
+                  Discord: <strong>{capabilities.transport_policy.discord}</strong>
+                </span>
+              </div>
             </div>
             <p className="subtle small">{capabilities.transport_policy.note}</p>
+            <p className="subtle small">
+              {capabilities.model.live_model_note} Switch back to the isolated fixture workspace anytime with{' '}
+              <code>APP_MODE=fixture</code> and <code>DATABASE_PATH=./var/fixture.sqlite3</code> in local{' '}
+              <code>.env</code>, then restart the API.
+            </p>
           </div>
-          <p className="subtle small">
-            An operator can always switch to the isolated fixture workspace by setting{' '}
-            <code>APP_MODE=fixture</code> and <code>DATABASE_PATH=./var/fixture.sqlite3</code> in local{' '}
-            <code>.env</code>, then restarting the API.
-          </p>
         </section>
       )}
 
@@ -465,8 +466,8 @@ export function ConnectionsPage() {
         </section>
       )}
 
-      <section className="panel stack" aria-labelledby="produck-explorer-heading">
-        <div className="row-between wrap-gap">
+      <section className="section-block stack" aria-labelledby="produck-explorer-heading">
+        <div className="section-head row-between wrap-gap">
           <div>
             <h2 id="produck-explorer-heading">Live Produck MCP Explorer</h2>
             <p className="subtle small">
@@ -478,33 +479,39 @@ export function ConnectionsPage() {
         </div>
 
         <div className="explorer-grid">
-          <div className="explorer-pane stack">
+          <div className="panel explorer-pane stack">
             <div>
               <h3>3-API multi-service chain</h3>
               <p className="subtle small">Geocoding → weather forecast → exchange rate</p>
             </div>
             <div className="explorer-form">
-              <label className="field">
+              <label className="field" htmlFor="chain-city">
                 <span>City</span>
                 <input
+                  id="chain-city"
+                  name="chainCity"
                   type="text"
                   value={chainCity}
                   onChange={(e) => setChainCity(e.target.value)}
                   aria-label="Chain city"
                 />
               </label>
-              <label className="field input-short">
+              <label className="field input-short" htmlFor="chain-base">
                 <span>Base</span>
                 <input
+                  id="chain-base"
+                  name="chainBase"
                   type="text"
                   value={chainBase}
                   onChange={(e) => setChainBase(e.target.value)}
                   aria-label="Chain base currency"
                 />
               </label>
-              <label className="field input-short">
+              <label className="field input-short" htmlFor="chain-quote">
                 <span>Quote</span>
                 <input
+                  id="chain-quote"
+                  name="chainQuote"
                   type="text"
                   value={chainQuote}
                   onChange={(e) => setChainQuote(e.target.value)}
@@ -554,24 +561,28 @@ export function ConnectionsPage() {
             )}
           </div>
 
-          <div className="explorer-pane stack">
+          <div className="panel explorer-pane stack">
             <div>
               <h3>Dynamic search → execute</h3>
               <p className="subtle small">Query Produck’s 55-service index and invoke public GET routes</p>
             </div>
             <div className="explorer-form">
-              <label className="field">
+              <label className="field" htmlFor="produck-query">
                 <span>Query</span>
                 <input
+                  id="produck-query"
+                  name="produckQuery"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   aria-label="Produck search query"
                 />
               </label>
-              <label className="field">
+              <label className="field" htmlFor="produck-provider">
                 <span>Provider (optional)</span>
                 <input
+                  id="produck-provider"
+                  name="produckProvider"
                   type="text"
                   value={searchProvider}
                   onChange={(e) => setSearchProvider(e.target.value)}

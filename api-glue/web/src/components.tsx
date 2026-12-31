@@ -2,6 +2,57 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { ApiError } from './api';
 
+export function BrandMark({ size = 36 }: { size?: number }) {
+  return (
+    <span className="brand-mark" aria-hidden="true" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="9.25" fill="#0B111D" />
+        <rect
+          x="0.75"
+          y="0.75"
+          width="34.5"
+          height="34.5"
+          rx="9.25"
+          stroke="url(#ag-edge)"
+          strokeWidth="1.25"
+        />
+        <path
+          d="M11 23C11 16 25 20 25 13"
+          stroke="#38BDF8"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M11 13L18 18L25 23"
+          stroke="#34D399"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeDasharray="1.8 2.8"
+          strokeOpacity="0.9"
+        />
+        <circle cx="11" cy="13" r="3" fill="#38BDF8" />
+        <circle cx="11" cy="23" r="2.8" fill="#0B111D" stroke="#34D399" strokeWidth="1.85" />
+        <circle cx="25" cy="13" r="2.8" fill="#0B111D" stroke="#38BDF8" strokeWidth="1.85" />
+        <circle cx="25" cy="23" r="3" fill="#34D399" />
+        <circle cx="18" cy="18" r="2.1" fill="#F8FAFC" />
+        <defs>
+          <linearGradient id="ag-edge" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#38BDF8" stopOpacity="0.65" />
+            <stop offset="0.5" stopColor="#64748B" stopOpacity="0.22" />
+            <stop offset="1" stopColor="#34D399" stopOpacity="0.6" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </span>
+  );
+}
+
 export const CRITERION_LABELS: Record<string, string> = {
   permanent_data_loss: 'Saved records lost',
   complete_outage: 'Complete outage',

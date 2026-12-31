@@ -188,7 +188,7 @@ export function RunsPage() {
 
       <div className="runs-layout">
         <section className="panel stack" aria-labelledby="runs-list-heading">
-          <div className="row-between">
+          <div className="row-between runs-panel-head">
             <div>
               <h2 id="runs-list-heading">Recent runs</h2>
               <p className="subtle small">
