@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/health", "destination": "https://api-glue-backend.onrender.com/health" },
+    { "source": "/api/:path*", "destination": "https://api-glue-backend.onrender.com/api/:path*" },
+    { "source": "/hooks/:path*", "destination": "https://api-glue-backend.onrender.com/hooks/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
