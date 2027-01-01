@@ -3,21 +3,17 @@ services:
     name: api-glue-backend
     runtime: python
     rootDir: api-glue
-    plan: starter
+    plan: free
     buildCommand: pip install .
     startCommand: uvicorn api_glue.api.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    disk:
-      name: api-glue-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: APP_MODE
         value: fixture
       - key: DATABASE_PATH
-        value: /var/data/fixture.sqlite3
+        value: ./var/fixture.sqlite3
       - key: EMBEDDED_WORKER
         value: true
       - key: OPERATOR_TOKEN
