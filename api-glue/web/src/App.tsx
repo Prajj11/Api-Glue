@@ -77,6 +77,10 @@ function AppContent() {
             <h1>API-Glue</h1>
           </div>
           <ErrorNote error={bootstrapError} />
+          <p className="subtle">
+            The operator console needs the API-Glue server and worker to run workflows. On Vercel,
+            the web interface is hosted here, but the API and worker still need a persistent host.
+          </p>
           <div className="actions">
             <button type="button" className="primary" onClick={retryBootstrap}>
               Retry connection
