@@ -76,6 +76,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
 
         if (healthData.mode === 'fixture') {
+          // Hosted fixture demos are intentionally open; local bootstrap is
+          // still used when running the API on loopback.
+          if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+            setAuthToken(null);
+            setStatus('ready');
+            return;
+          }
           try {
             const local = await apiRequest<LocalSessionResponse>('/api/session/local', {
               method: 'POST',

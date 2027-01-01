@@ -122,6 +122,11 @@ def _error_response(
 
 
 def _operator_auth(request: Request) -> None:
+    # Fixture deployments are intentionally open for demos. Live deployments
+    # still require the configured operator token.
+    if getattr(request.app.state, "operator_auth_disabled", False):
+        request.state.operator_actor = "fixture-demo"
+        return
     expected = request.app.state.operator_token
     if not expected:
         raise ServiceError(
@@ -206,6 +211,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = resolved
     app.state.operator_token = operator_token
     app.state.explicit_operator_token = explicit_operator_token
+    app.state.operator_auth_disabled = resolved.is_fixture
 
     app.add_middleware(
         CORSMiddleware,
