@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api_glue.config import Settings, get_settings
-from api_glue.core import service
+from api_glue.core import agent_codegen, service
 from api_glue.core.ingest import ingest_github_delivery
 from api_glue.core.service import ServiceError
 from api_glue.storage.db import init_db
@@ -98,6 +98,11 @@ class ProduckChainRequest(StrictModel):
     city: str = "Bengaluru"
     base: str = "USD"
     quote: str = "INR"
+
+
+class AgentGenerateRequest(StrictModel):
+    prompt: str
+    max_apis: int = 3
 
 
 def _error_response(
@@ -373,6 +378,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def run_produck_chain(body: ProduckChainRequest) -> dict[str, Any]:
         return service.produck_run_chain_demo(
             resolved, city=body.city, base=body.base, quote=body.quote
+        )
+
+    @app.post("/api/agent/generate", dependencies=[auth])
+    def generate_integration_code(body: AgentGenerateRequest) -> dict[str, Any]:
+        return agent_codegen.run_integration_agent(
+            resolved, prompt=body.prompt, max_apis=body.max_apis
         )
 
     @app.post("/api/plans", status_code=201, dependencies=[auth])

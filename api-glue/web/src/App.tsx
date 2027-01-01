@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { Cable, Hammer, ListChecks, Lock } from 'lucide-react';
+import { Cable, Hammer, ListChecks, Lock, Sparkles } from 'lucide-react';
 import { AnnouncerProvider } from './announce';
 import { BrandMark, ErrorNote } from './components';
 import { SessionProvider, useSession } from './session';
+import { AgentPage } from './pages/AgentPage';
 import { BuilderPage } from './pages/BuilderPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { RunDetailPage } from './pages/RunDetailPage';
@@ -110,6 +111,10 @@ function AppContent() {
             <Hammer size={18} aria-hidden="true" />
             <span>Builder</span>
           </NavLink>
+          <NavLink to="/agent" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <Sparkles size={18} aria-hidden="true" />
+            <span>Codegen Agent</span>
+          </NavLink>
           <NavLink to="/runs" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <ListChecks size={18} aria-hidden="true" />
             <span>Runs</span>
@@ -137,6 +142,7 @@ function AppContent() {
       <main className="main-content">
         <Routes>
           <Route path="/" element={<BuilderPage />} />
+          <Route path="/agent" element={<AgentPage />} />
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/:runId" element={<RunDetailPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />

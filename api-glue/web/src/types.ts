@@ -419,3 +419,37 @@ export interface ActionMessageResponse {
   enabled?: boolean;
   requeued_runs?: number;
 }
+
+export interface AgentDiscoveredRoute {
+  provider_id: string;
+  route_id: string;
+  method: string;
+  path: string;
+  summary: string;
+  auth_policy: string | null;
+}
+
+export interface AgentTestResult {
+  route_id: string;
+  provider_id: string;
+  ok: boolean;
+  status: number | null;
+  latency_ms: number | null;
+  error: string | null;
+  body_preview: string;
+}
+
+export interface AgentGenerateResponse {
+  ok: boolean;
+  configured: boolean;
+  transport: string;
+  checked_at: string;
+  prompt: string;
+  queries: string[];
+  discovered_routes: AgentDiscoveredRoute[];
+  test_results: AgentTestResult[];
+  python_code: string;
+  nodejs_code: string;
+  note?: string | null;
+  error?: string | null;
+}
